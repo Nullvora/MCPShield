@@ -53,7 +53,21 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install
 
-**Public beta candidate: 1.1.1rc2.** Install from source for evaluation. Check [GitHub Releases](https://github.com/Nullvora/MCPShield/releases) for validated prerelease assets. PyPI and container registry publishing are separate and are not assumed available.
+**Public source prerelease: [1.1.1rc2](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc2).** Download the wheel and SHA256SUMS from the official GitHub release.
+
+**Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use the exact official wheel URL below, or download the wheel and verify its SHA-256 checksum before installing. Use a fresh virtual environment to avoid CLI/module conflicts.
+
+```bash
+python -m venv .venv
+# Linux/macOS:
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install "https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc2/mcpshield-1.1.1rc2-py3-none-any.whl"
+mcpshield --version
+mcpshield scan --auto
+```
+
+Alternatively, install from the extracted tagged source archive as shown below. PyPI and public GHCR availability are not assumed.
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):

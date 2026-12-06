@@ -1,0 +1,71 @@
+name: Container prerelease
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/container-prerelease.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: container-prerelease-1.1.1rc2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/nullvora/mcpshield
+      VERSION: 1.1.1rc2
+      RELEASE_SHA: d1515a8ffdf586863bdbb5bea7de0c13fb4fec26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d1515a8ffdf586863bdbb5bea7de0c13fb4fec26
+          persist-credentials: false
+      - name: Verify published source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" --jq '.object.sha')" = "$RELEASE_SHA"
+          test "$(gh release view "v$VERSION" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
+      - name: Build and smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --label "org.opencontainers.image.revision=$RELEASE_SHA" --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" .
+          docker run --rm "$IMAGE:$VERSION" --version | grep -F "$VERSION"
+          docker run --rm --network none -v "$PWD/tests/fixtures:/fixtures:ro" "$IMAGE:$VERSION" scan /fixtures/vulnerable_config.json --fail-on none
+      - name: Authenticate to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Check version tag and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker manifest inspect "$IMAGE:$VERSION" >"$RUNNER_TEMP/manifest.txt" 2>"$RUNNER_TEMP/manifest-error.txt"; then
+            echo "Version tag exists; refusing to overwrite."
+            exit 1
+          fi
+          if ! grep -Eiq 'manifest unknown|name unknown|not found|no such manifest' "$RUNNER_TEMP/manifest-error.txt"; then
+            cat "$RUNNER_TEMP/manifest-error.txt" >&2
+            echo "Unable to establish tag absence. Refusing to push."
+            exit 1
+          fi
+          docker push "$IMAGE:$VERSION" | tee "$RUNNER_TEMP/push.txt"
+          digest="$(sed -nE 's/.*digest: (sha256:[a-f0-9]{64}).*/\1/p' "$RUNNER_TEMP/push.txt" | tail -1)"
+          test -n "$digest"
+          docker pull "$IMAGE@$digest"
+          docker run --rm "$IMAGE@$digest" --version | grep -F "$VERSION"
+          printf 'Image: `%s:%s`\n\nDigest: `%s`\n\nAnonymous access must be verified independently.\n' "$IMAGE" "$VERSION" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove registry login
+        if: always()
+        run: docker logout ghcr.io
