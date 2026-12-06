@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.1rc2 — 2026-12-06 (source prerelease candidate)
 
 - Add experimental opt-in adaptive runtime pinning: narrowly normalize ASCII title padding to the exact reviewed title; keep description, schema and other metadata changes blocked for review.
 - Add optional demand-driven pin inspection expiry and reject stale in-flight listings after cache invalidation.
-- Add regression coverage and clarify the open-source boundary.
+- Add regression coverage, reject ambiguous lock-backed tool listings, synchronize pin-cache state, and clarify the open-source boundary.
+- Add CI-gated GitHub prerelease packaging and isolated wheel installation checks.
 
 ## 1.1.1rc1 — 2026-10-05 (unpublished review candidate)
 

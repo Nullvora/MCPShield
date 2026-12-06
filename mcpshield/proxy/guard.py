@@ -118,6 +118,7 @@ class StdioGuard:
         self.tool_defs: dict[str, dict[str, Any]] = {}
         self.pin_checked_at: dict[str, float] = {}
         self.pin_generation = 0
+        self._pin_lock = threading.RLock()
         self.pin_audit_seen: set[tuple[str, str]] = set()
         self.session_caps: dict[str, list[str]] = {}
         self.alerted: set[str] = set()
@@ -207,9 +208,10 @@ class StdioGuard:
                 self.protocol_version = str(meta["io.modelcontextprotocol/protocolVersion"])
                 self.client_info = meta.get("io.modelcontextprotocol/clientInfo") or self.client_info
             if method == "tools/list":
-                if self.lock is not None and not params.get("cursor"):
-                    self._invalidate_pins()
-                self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": self.pin_generation}
+                with self._pin_lock:
+                    if self.lock is not None and not params.get("cursor"):
+                        self._invalidate_pins()
+                    self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": self.pin_generation}
             if method == "tools/call":
                 if self._gate_call(rid, params, modern="_meta" in params and "io.modelcontextprotocol/protocolVersion" in (params.get("_meta") or {})):
                     return
@@ -221,16 +223,17 @@ class StdioGuard:
         args = params.get("arguments") or {}
         self.stats["calls"] += 1
         reasons: list[str] = []
-        if self.lock is not None and name not in self.tool_defs:
-            reasons.append("tool definition has not been inspected; request tools/list first")
-        if self.policy.max_pin_age_seconds and (
-                name not in self.pin_checked_at
-                or time.monotonic() - self.pin_checked_at[name] >= self.policy.max_pin_age_seconds):
-            reasons.append("tool inspection expired or missing; request tools/list again")
-        if self.policy.require_pinned and name not in (self.lock or {}).get("servers", {}).get(self.server_name, {}).get("tools", {}):
-            reasons.append("tool is not in lock file")
-        if name in self.hidden_tools:
-            reasons.append(f"tool '{name}' is hidden: {self.hidden_tools[name]}")
+        with self._pin_lock:
+            if self.lock is not None and name not in self.tool_defs:
+                reasons.append("tool definition has not been inspected; request tools/list first")
+            checked = self.pin_checked_at.get(name)
+            if self.policy.max_pin_age_seconds and (
+                    checked is None or time.monotonic() - checked >= self.policy.max_pin_age_seconds):
+                reasons.append("tool inspection expired or missing; request tools/list again")
+            if self.policy.require_pinned and name not in (self.lock or {}).get("servers", {}).get(self.server_name, {}).get("tools", {}):
+                reasons.append("tool is not in lock file")
+            if name in self.hidden_tools:
+                reasons.append(f"tool '{name}' is hidden: {self.hidden_tools[name]}")
         r = self.policy.tool_permitted(name)
         if r:
             reasons.append(r)
@@ -296,7 +299,11 @@ class StdioGuard:
         changed = False
         result = msg["result"]
         if req_method == "tools/list":
-            if self.lock is not None and self.calls.get(rid, {}).get("pin_generation") != self.pin_generation:
+            with self._pin_lock:
+                stale = self.lock is not None and self.calls.get(rid, {}).get("pin_generation") != self.pin_generation
+                if not stale:
+                    changed = self._filter_tools(result)
+            if stale:
                 self._log("guard_error", error="stale tool listing ignored")
                 self._finish_call(rid, is_error=True, error_text="stale tool listing")
                 if self.policy.enforce:
@@ -304,7 +311,6 @@ class StdioGuard:
                         "code": -32000, "message": "MCPShield requires a fresh tools/list"}})
                     return
             else:
-                changed = self._filter_tools(result)
                 self._finish_list(rid, result)
         elif req_method == "tools/call":
             changed = self._filter_result(str(req_params.get("name", "")), result)
@@ -325,9 +331,12 @@ class StdioGuard:
         self._to_client(msg if changed else None, raw=None if changed else raw)
 
     def _invalidate_pins(self) -> None:
-        self.pin_generation += 1
-        self.tool_defs.clear()
-        self.pin_checked_at.clear()
+        with self._pin_lock:
+            self.pin_generation += 1
+            self.tool_defs.clear()
+            self.pin_checked_at.clear()
+            if self.lock is not None:
+                self.hidden_tools.clear()
 
     def _filter_tools(self, result: dict[str, Any]) -> bool:
         tools = result.get("tools")
@@ -335,6 +344,18 @@ class StdioGuard:
             if self.lock is not None:
                 self._invalidate_pins()
             return False
+        # Reject ambiguous duplicate names as a whole; never cache a partial
+        # approval for a duplicated or malformed definition.
+        if self.lock is not None:
+            names = [tool.get("name") if isinstance(tool, dict) else None for tool in tools]
+            valid = all(isinstance(name, str) and name for name in names)
+            if not valid or len(set(names)) != len(names) or len(self.tool_defs) + len(tools) > 4096:
+                self._invalidate_pins()
+                self._log("guard_error", error="ambiguous or oversized tool listing")
+                if self.policy.enforce:
+                    result["tools"] = []
+                    return True
+                return False
         normalized = False
         kept: list[dict[str, Any]] = []
         hidden: dict[str, str] = {}
@@ -343,8 +364,12 @@ class StdioGuard:
             if not isinstance(tool, dict):
                 continue
             name = str(tool.get("name", ""))
-            self.tool_defs[name] = tool
             reason = self.policy.tool_permitted(name)
+            # Within one paginated inventory, a repeated name is ambiguous,
+            # even if the second definition appears unchanged.
+            if self.lock is not None and name in self.tool_defs:
+                reason = "duplicate tool name across listing pages"
+            self.tool_defs[name] = tool
             if not reason:
                 bad = [f for f in check_tool(self._inv, tool) if f.severity >= self.policy.block_severity]
                 if bad:
@@ -370,12 +395,14 @@ class StdioGuard:
                 elif pinned[name].get("digest") != tool_digest(tool):
                     reason = "definition changed since pinning (possible rug pull)"
             if reason:
+                self.pin_checked_at.pop(name, None)
                 hidden[name] = reason
                 if not self.policy.enforce:
                     kept.append(tool)
             else:
                 kept.append(tool)
-                self.pin_checked_at[name] = time.monotonic()
+                if self.lock is not None:
+                    self.pin_checked_at[name] = time.monotonic()
         for name, why in hidden.items():
             self._log("tool_hidden" if self.policy.enforce else "tool_flagged", tool=name, reason=why)
         self._log("tools_listed", total=len(tools), exposed=len(kept), hidden=sorted(hidden))

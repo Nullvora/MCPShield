@@ -139,3 +139,44 @@ def test_invalid_adaptive_policy(options):
 def test_adaptive_requires_lock():
     with pytest.raises(ValueError, match="require a lock"):
         make_guard(policy(require_pinned=False))
+
+
+def test_duplicate_names_in_one_listing_are_not_approved():
+    g, out = make_guard(policy(), lock())
+    list_request(g, 1)
+    list_response(g, 1, [BASE, BASE])
+    assert sent_to_client(out)[-1]["result"]["tools"] == []
+    call(g, 2)
+    assert sent_to_client(out)[-1]["result"]["isError"]
+
+
+def test_malformed_name_does_not_crash_or_approve():
+    g, out = make_guard(policy(), lock())
+    list_request(g, 1)
+    list_response(g, 1, [{"name": ["echo"]}])
+    assert sent_to_client(out)[-1]["result"]["tools"] == []
+    call(g, 2)
+    assert sent_to_client(out)[-1]["result"]["isError"]
+
+
+def test_fresh_clean_listing_recovers_from_prior_block():
+    g, out = make_guard(policy(), lock())
+    list_request(g, 1)
+    list_response(g, 1, [{**BASE, "description": "Changed."}])
+    assert sent_to_client(out)[-1]["result"]["tools"] == []
+    list_request(g, 2)
+    list_response(g, 2, [BASE])
+    assert sent_to_client(out)[-1]["result"]["tools"] == [BASE]
+    call(g, 3)
+    assert sent_to_server(g)[-1]["id"] == 3
+
+
+def test_duplicate_across_pages_blocks_call():
+    g, out = make_guard(policy(), lock())
+    list_request(g, 1)
+    g.handle_server(jl({"jsonrpc": "2.0", "id": 1, "result": {"tools": [BASE], "nextCursor": "p2"}}))
+    g.handle_client(jl({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"cursor": "p2"}}))
+    list_response(g, 2, [BASE])
+    assert sent_to_client(out)[-1]["result"]["tools"] == []
+    call(g, 3)
+    assert sent_to_client(out)[-1]["result"]["isError"]
