@@ -1,0 +1,66 @@
+name: Source prerelease
+on:
+  push:
+    branches: [main]
+    paths: ["mcpshield/__init__.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: source-prerelease
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  smoke:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Verify candidate and install wheel outside source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc2"'
+          python -m venv "$RUNNER_TEMP/mcpshield-smoke"
+          "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc2'
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" scan "$GITHUB_WORKSPACE/tests/fixtures/vulnerable_config.json" --fail-on none
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum *.whl *.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: { name: validated-release, path: dist/ }
+  github-release:
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: validated-release, path: dist }
+      - name: Publish exact validated commit as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.1.1rc2
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to reuse it."
+            exit 1
+          fi
+          (cd dist && sha256sum --check SHA256SUMS)
+          gh release create "$tag" dist/*.whl dist/*.tar.gz dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc2 — source beta" \
+            --notes "Experimental opt-in adaptive pinning, demand-driven freshness, stricter listing validation and clarified open-source commitment. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."

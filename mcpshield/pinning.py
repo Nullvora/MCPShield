@@ -11,6 +11,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,32 @@ def canonical(obj: Any) -> str:
 def tool_digest(tool: dict[str, Any]) -> str:
     relevant = {k: tool.get(k) for k in ("name", "title", "description", "inputSchema", "outputSchema", "annotations") if k in tool}
     return "sha256:" + hashlib.sha256(canonical(relevant).encode("utf-8")).hexdigest()
+
+
+def classify_tool_change(pinned: dict[str, Any], live: dict[str, Any]) -> str:
+    """Classify changes against the original reviewed definition, never a rolling baseline."""
+    old = pinned.get("definition")
+    if not isinstance(old, dict) or pinned.get("digest") != tool_digest(old):
+        return "unverified"
+    if canonical(old) == canonical(live):
+        return "unchanged"
+    # Canonical comparison preserves JSON types (e.g. true vs 1).
+    changed = {key for key in old.keys() | live.keys()
+               if key not in old or key not in live or canonical(old[key]) != canonical(live[key])}
+    if changed == {"title"}:
+        a, b = old.get("title"), live.get("title")
+        # Only printable, simple ASCII titles differing in trailing spaces qualify.
+        # The guard restores the exact reviewed title before forwarding.
+        if (isinstance(a, str) and isinstance(b, str)
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]*", a)
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]*", b)
+                and a.rstrip(" ") == b.rstrip(" ")):
+            return "cosmetic_title"
+    if changed & {"inputSchema", "outputSchema", "annotations", "name"}:
+        return "structural"
+    if changed & {"description", "title"}:
+        return "model_visible_text"
+    return "other_metadata"
 
 
 def build_lock(inventories: list[ServerInventory]) -> dict[str, Any]:

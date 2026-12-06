@@ -41,6 +41,8 @@ class Policy:
     deny_tools: list[str] = field(default_factory=list)
     allow_tools: list[str] = field(default_factory=list)
     require_pinned: bool = False
+    pinning_mode: str = "strict"
+    max_pin_age_seconds: int = 0
     deny_paths: list[str] = field(default_factory=lambda: list(DEFAULT_DENY_PATHS))
     deny_url_private: bool = True
     deny_hosts: list[str] = field(default_factory=lambda: sorted(METADATA_HOSTS))
@@ -87,6 +89,12 @@ class Policy:
         p.deny_tools = list(tools.get("deny", p.deny_tools))
         p.allow_tools = list(tools.get("allow", p.allow_tools))
         p.require_pinned = bool(tools.get("require_pinned", p.require_pinned))
+        p.pinning_mode = tools.get("pinning_mode", p.pinning_mode)
+        if p.pinning_mode not in ("strict", "adaptive"):
+            raise ValueError("tools.pinning_mode must be strict or adaptive")
+        p.max_pin_age_seconds = tools.get("max_pin_age_seconds", p.max_pin_age_seconds)
+        if type(p.max_pin_age_seconds) is not int or not 0 <= p.max_pin_age_seconds <= 86400:
+            raise ValueError("tools.max_pin_age_seconds must be an integer from 0 to 86400")
         args = data.get("arguments") or {}
         if "deny_paths" in args:
             p.deny_paths = list(args["deny_paths"]) + (list(DEFAULT_DENY_PATHS) if args.get("extend_defaults", True) else [])
@@ -229,7 +237,9 @@ block_severity: high       # hide tools whose *definitions* have findings at/abo
 tools:
   deny: []                 # glob patterns, e.g. ["run_command", "delete_*"]
   allow: []                # if set, ONLY these tools are exposed
-  require_pinned: false    # with --lock: hide tools not present/identical in the lock file
+  require_pinned: false    # with --lock: hide unreviewed tools
+  pinning_mode: strict     # adaptive only normalizes reviewed ASCII title padding
+  max_pin_age_seconds: 0   # 0 disables expiry; otherwise require a fresh tools/list (1–86400)
 
 arguments:
   deny_paths: []           # added to built-in denials (~/.ssh/**, ~/.aws/**, **/.env, MCP configs, ...)

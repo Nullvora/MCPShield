@@ -16,6 +16,8 @@ unauthenticated endpoints and unsafe agent settings — then enforce policy at r
 
 Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
+**Free, Apache-2.0 open source.** No subscription, account or API key is required for local static scanning. Existing scanner, guard and reporting features are open source; planned paid hosted/team services are separate.
+
 </div>
 
 ---
@@ -51,8 +53,7 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install
 
-**Public beta candidate: 1.1.1rc1.** Install this candidate from source for evaluation. Package and container registry
-publishing is disabled by default; this review does not establish registry availability.
+**Public beta candidate: 1.1.1rc2.** Install from source for evaluation. Check [GitHub Releases](https://github.com/Nullvora/MCPShield/releases) for validated prerelease assets. PyPI and container registry publishing are separate and are not assumed available.
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):
@@ -84,7 +85,7 @@ mcpshield scan --auto --html report.html --sarif report.sarif
 ```
 
 ```text
-MCPShield v1.1.1rc1  ·  MCP security scanner by Nullvora
+MCPShield v1.1.1rc2  ·  MCP security scanner by Nullvora
 ╭────────────────── 7 server(s) from 1 target(s) ───────────────────╮
 │ Grade F  Risk 99/100  5 critical  9 high  5 medium  1 low  0 info │
 ╰───────────────────────────────────────────────────────────────────╯
@@ -218,6 +219,10 @@ Every finding also carries OWASP Agentic Top 10 (ASI01–ASI10) and CWE referenc
 - Online advisory refresh from OSV/GHSA (`mcpshield update-advisories`)
 - MCP registry / server-card reputation checks
 - VS Code extension and a hosted dashboard for fleet-wide results (Nullvora commercial edition)
+
+## Open-source commitment
+
+MCPShield's published source is available under Apache-2.0 for personal and commercial use. Sponsorship is voluntary, not a license fee or a requirement to use the scanner, runtime guard or CI integration. Planned hosted services, support and enterprise administration are separate from the local toolkit. We welcome technical feedback and reproducible reports; please use the issue templates and redact credentials.
 
 ## Sponsor MCPShield
 
