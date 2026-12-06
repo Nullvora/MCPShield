@@ -26,6 +26,8 @@ mcpshield proxy [--policy policy.yaml] [--lock mcpshield.lock] [--audit-log path
 | `block_severity` | `high` | hide tools whose *definition* has a finding at/above this severity |
 | `tools.deny` / `tools.allow` | `[]` | glob patterns; `allow` (if set) is exclusive |
 | `tools.require_pinned` | `false` | with `--lock`, hide tools not in the lock file |
+| `tools.pinning_mode` | `strict` | `adaptive` optionally restores the exact reviewed title for a narrowly defined ASCII padding change; all other changes require review |
+| `tools.max_pin_age_seconds` | `0` | 0 disables expiry; 1–86400 requires a fresh observed listing before calls |
 | `arguments.deny_paths` | SSH/cloud/kube/docker creds, `.env`, MCP configs, `/etc/shadow` … | glob paths (added to built-ins) |
 | `arguments.deny_hosts` | cloud metadata hosts | added to built-ins |
 | `arguments.deny_private_networks` | `true` | block URLs to RFC 1918, loopback, link-local, `.internal`/`.local` |
@@ -66,3 +68,16 @@ sampling input requests follow the same deny policy as legacy sampling. Monitor
 mode does not redact valid results. Argument logging/export is opt-in with
 `--capture-args`. Default audit files are unique per session; explicit paths must
 have one writer. See [LIMITATIONS.md](LIMITATIONS.md) before deployment.
+
+## Adaptive pinning (experimental, opt-in)
+
+```yaml
+tools:
+  require_pinned: true
+  pinning_mode: adaptive
+  max_pin_age_seconds: 300
+```
+
+Use with a reviewed `--lock` file. Strict mode remains the default. Adaptive mode compares the complete stored definition, checks its original digest, and accepts only a single-line simple ASCII title differing in trailing spaces, replacing it with the exact reviewed title before the client sees it. Descriptions (including whitespace), schemas, annotations, unknown metadata and missing or inconsistent baselines remain blocked in enforce mode. The baseline is never automatically rewritten. The existing offline `verify` command remains strict with its original digest scope. Monitor mode logs decisions without modifying valid messages. Cosmetic events are deduplicated for up to 1024 distinct tool/digest pairs per session.
+
+Revalidation is demand-driven, not background polling: after expiry, calls are blocked in enforce mode until the client requests and receives a fresh `tools/list`. First-page requests and list-change notifications invalidate the cache; stale in-flight list responses cannot re-establish it. Concurrent listings may require retrying. This does not detect unchanged metadata with altered server behavior, eliminate races after inspection, attest server code, or replace process isolation. Use an independently reviewed new lock to approve changes; never blindly repin an untrusted server.

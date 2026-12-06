@@ -31,7 +31,7 @@ from mcpshield.checks import capabilities as caps
 from mcpshield.checks.text import SECRET_PATTERNS, analyse_text
 from mcpshield.checks.tool_checks import check_tool
 from mcpshield.models import ServerInventory, Severity
-from mcpshield.pinning import tool_digest
+from mcpshield.pinning import classify_tool_change, tool_digest
 from mcpshield.proxy.policy import Policy
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
@@ -80,6 +80,12 @@ class StdioGuard:
                  exporter: Any = None, capture_arguments: bool = False):
         if policy.mode not in ("enforce", "monitor"):
             raise ValueError("policy mode must be enforce or monitor")
+        if policy.pinning_mode not in ("strict", "adaptive"):
+            raise ValueError("invalid pinning mode")
+        if type(policy.max_pin_age_seconds) is not int or not 0 <= policy.max_pin_age_seconds <= 86400:
+            raise ValueError("invalid pin freshness interval")
+        if (policy.pinning_mode == "adaptive" or policy.max_pin_age_seconds) and not lock:
+            raise ValueError("adaptive pinning and pin freshness require a lock file")
         if policy.require_pinned and not lock:
             raise ValueError("tools.require_pinned requires a lock file")
         if lock is not None and server_name not in lock.get("servers", {}):
@@ -110,6 +116,9 @@ class StdioGuard:
         self.client_info: dict[str, Any] = {}
         self.calls: dict[Any, dict[str, Any]] = {}
         self.tool_defs: dict[str, dict[str, Any]] = {}
+        self.pin_checked_at: dict[str, float] = {}
+        self.pin_generation = 0
+        self.pin_audit_seen: set[tuple[str, str]] = set()
         self.session_caps: dict[str, list[str]] = {}
         self.alerted: set[str] = set()
 
@@ -198,7 +207,9 @@ class StdioGuard:
                 self.protocol_version = str(meta["io.modelcontextprotocol/protocolVersion"])
                 self.client_info = meta.get("io.modelcontextprotocol/clientInfo") or self.client_info
             if method == "tools/list":
-                self.calls[rid] = {"kind": "list", "start_ns": time.time_ns()}
+                if self.lock is not None and not params.get("cursor"):
+                    self._invalidate_pins()
+                self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": self.pin_generation}
             if method == "tools/call":
                 if self._gate_call(rid, params, modern="_meta" in params and "io.modelcontextprotocol/protocolVersion" in (params.get("_meta") or {})):
                     return
@@ -212,6 +223,10 @@ class StdioGuard:
         reasons: list[str] = []
         if self.lock is not None and name not in self.tool_defs:
             reasons.append("tool definition has not been inspected; request tools/list first")
+        if self.policy.max_pin_age_seconds and (
+                name not in self.pin_checked_at
+                or time.monotonic() - self.pin_checked_at[name] >= self.policy.max_pin_age_seconds):
+            reasons.append("tool inspection expired or missing; request tools/list again")
         if self.policy.require_pinned and name not in (self.lock or {}).get("servers", {}).get(self.server_name, {}).get("tools", {}):
             reasons.append("tool is not in lock file")
         if name in self.hidden_tools:
@@ -264,7 +279,7 @@ class StdioGuard:
             return
         if method:
             if method == "notifications/tools/list_changed":
-                self.tool_defs.clear()
+                self._invalidate_pins()
                 self._log("tools_list_changed")
             self._to_client(raw=raw)
             return
@@ -281,8 +296,16 @@ class StdioGuard:
         changed = False
         result = msg["result"]
         if req_method == "tools/list":
-            changed = self._filter_tools(result)
-            self._finish_list(rid, result)
+            if self.lock is not None and self.calls.get(rid, {}).get("pin_generation") != self.pin_generation:
+                self._log("guard_error", error="stale tool listing ignored")
+                self._finish_call(rid, is_error=True, error_text="stale tool listing")
+                if self.policy.enforce:
+                    self._to_client({"jsonrpc": "2.0", "id": rid, "error": {
+                        "code": -32000, "message": "MCPShield requires a fresh tools/list"}})
+                    return
+            else:
+                changed = self._filter_tools(result)
+                self._finish_list(rid, result)
         elif req_method == "tools/call":
             changed = self._filter_result(str(req_params.get("name", "")), result)
             self._finish_call(rid, is_error=bool(result.get("isError")))
@@ -301,10 +324,18 @@ class StdioGuard:
             self._log("input_required", method=req_method, requests=kinds)
         self._to_client(msg if changed else None, raw=None if changed else raw)
 
+    def _invalidate_pins(self) -> None:
+        self.pin_generation += 1
+        self.tool_defs.clear()
+        self.pin_checked_at.clear()
+
     def _filter_tools(self, result: dict[str, Any]) -> bool:
         tools = result.get("tools")
         if not isinstance(tools, list):
+            if self.lock is not None:
+                self._invalidate_pins()
             return False
+        normalized = False
         kept: list[dict[str, Any]] = []
         hidden: dict[str, str] = {}
         pinned = ((self.lock or {}).get("servers", {}).get(self.server_name) or {}).get("tools", {}) if self.lock else None
@@ -321,6 +352,21 @@ class StdioGuard:
             if not reason and pinned is not None:
                 if name not in pinned:
                     reason = "not in lock file" if self.policy.require_pinned else ""
+                elif self.policy.pinning_mode == "adaptive":
+                    change = classify_tool_change(pinned[name], tool)
+                    if change == "cosmetic_title":
+                        key = (name, tool_digest(tool))
+                        if key not in self.pin_audit_seen:
+                            self._log("pin_change", tool=name, classification=change,
+                                      decision="normalize" if self.policy.enforce else "flag")
+                            if len(self.pin_audit_seen) < 1024:
+                                self.pin_audit_seen.add(key)
+                        if self.policy.enforce:
+                            tool = {**tool, "title": pinned[name]["definition"]["title"]}
+                            self.tool_defs[name] = tool
+                            normalized = True
+                    elif change != "unchanged":
+                        reason = f"definition changed since pinning (possible rug pull): {change}"
                 elif pinned[name].get("digest") != tool_digest(tool):
                     reason = "definition changed since pinning (possible rug pull)"
             if reason:
@@ -329,13 +375,14 @@ class StdioGuard:
                     kept.append(tool)
             else:
                 kept.append(tool)
+                self.pin_checked_at[name] = time.monotonic()
         for name, why in hidden.items():
             self._log("tool_hidden" if self.policy.enforce else "tool_flagged", tool=name, reason=why)
         self._log("tools_listed", total=len(tools), exposed=len(kept), hidden=sorted(hidden))
         if self.policy.enforce:
             self.hidden_tools.update(hidden)
             self.stats["hidden_tools"] = len(self.hidden_tools)
-            if len(kept) != len(tools):
+            if normalized or len(kept) != len(tools):
                 result["tools"] = kept
                 return True
         return False

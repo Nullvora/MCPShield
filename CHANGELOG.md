@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add experimental opt-in adaptive runtime pinning: narrowly normalize ASCII title padding to the exact reviewed title; keep description, schema and other metadata changes blocked for review.
+- Add optional demand-driven pin inspection expiry and reject stale in-flight listings after cache invalidation.
+- Add regression coverage and clarify the open-source boundary.
+
 ## 1.1.1rc1 — 2026-10-05 (unpublished review candidate)
 
 - Fail closed on invalid/unsupported JSON-RPC and inspection errors; bound frames

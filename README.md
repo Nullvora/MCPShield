@@ -16,6 +16,8 @@ unauthenticated endpoints and unsafe agent settings — then enforce policy at r
 
 Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
+**Free, Apache-2.0 open source.** No subscription, account or API key is required for local static scanning. Existing scanner, guard and reporting features are open source; planned paid hosted/team services are separate.
+
 </div>
 
 ---
@@ -218,6 +220,10 @@ Every finding also carries OWASP Agentic Top 10 (ASI01–ASI10) and CWE referenc
 - Online advisory refresh from OSV/GHSA (`mcpshield update-advisories`)
 - MCP registry / server-card reputation checks
 - VS Code extension and a hosted dashboard for fleet-wide results (Nullvora commercial edition)
+
+## Open-source commitment
+
+MCPShield's published source is available under Apache-2.0 for personal and commercial use. Sponsorship is voluntary, not a license fee or a requirement to use the scanner, runtime guard or CI integration. Planned hosted services, support and enterprise administration are separate from the local toolkit. We welcome technical feedback and reproducible reports; please use the issue templates and redact credentials.
 
 ## Sponsor MCPShield
 
