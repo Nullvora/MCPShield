@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1rc5 — 2026-12-07 (candidate)
+
+- Fix Unicode encoding failures in human-facing CLI output on redirected legacy Windows consoles. Preserve Unicode report content and proxy stdout. Add a subprocess regression using strict cp1252 output.
+
 ## 1.1.1rc4 — 2026-12-07 (distribution candidate)
 
 - Use the proposed Nullvora-qualified Python distribution name `nullvora-mcpshield` while preserving `mcpshield` imports and command-line interface.

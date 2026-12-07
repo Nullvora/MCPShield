@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -677,6 +678,15 @@ def rules(as_json, as_md):
 
 
 def main() -> None:
+    # Redirected Windows streams can use cp1252 (or another legacy codec).
+    # Escape unrepresentable characters in console output rather than failing
+    # after a report has been written. Keep the caller's encoding and preserve
+    # full Unicode in report files; do not alter protocol streams' encoding.
+    for stream in (sys.stdout, sys.stderr):
+        if "proxy" in sys.argv[1:] and stream is sys.stdout:
+            continue
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
     cli(prog_name="mcpshield")
 
 
