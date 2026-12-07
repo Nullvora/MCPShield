@@ -356,12 +356,17 @@ def _apply(decorators):
 @_apply(_common_live)
 def pin(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol, lock_file):
     """Record reviewed tool definitions in a lock file (commit it; verify later to catch rug pulls)."""
-    from mcpshield.pinning import write_lock
+    from mcpshield.drift import write_exclusive
+    from mcpshield.pinning import build_lock
 
     if Path(lock_file).exists():
         raise click.UsageError("lock already exists; pin to a new candidate file, then use approve-lock after review")
     invs = _live_inventories(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol)
-    lock = write_lock(lock_file, invs, merge=False)
+    lock = build_lock(invs)
+    try:
+        write_exclusive(Path(lock_file), (json.dumps(lock, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
     n = sum(len(s["tools"]) for s in lock["servers"].values())
     console.print(f"[green]✓[/green] pinned {n} tool(s) from {len(lock['servers'])} server(s) → {lock_file}")
 

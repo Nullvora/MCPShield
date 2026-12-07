@@ -62,6 +62,19 @@ def file_digest(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
+def write_exclusive(output: Path, data: bytes) -> None:
+    """Create an owner-only file without replacing any existing path."""
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except OSError:
+        output.unlink(missing_ok=True)
+        raise
+
+
 def approve_lock(current: Path, candidate: Path, output: Path, expected_current: str, expected_candidate: str) -> str:
     """Approve exact reviewed bytes to a new, exclusive file; never replace original."""
     before, after = current.read_bytes(), candidate.read_bytes()
@@ -79,13 +92,5 @@ def approve_lock(current: Path, candidate: Path, output: Path, expected_current:
                         or pin["definition"].get("name") != name
                         or pin.get("digest") != tool_digest(pin["definition"])):
                     raise ValueError("invalid pinned definition")
-    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(after)
-            stream.flush()
-            os.fsync(stream.fileno())
-    except OSError:
-        output.unlink(missing_ok=True)
-        raise
+    write_exclusive(output, after)
     return file_digest(after)

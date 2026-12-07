@@ -7,9 +7,9 @@ from click.testing import CliRunner
 
 from mcpshield.auditlog import AuditLog, verify
 from mcpshield.cli import cli
-from mcpshield.drift import approve_lock, digest, evidence, file_digest
+from mcpshield.drift import approve_lock, digest, evidence, file_digest, write_exclusive
 from mcpshield.proxy.policy import Policy
-from test_adaptive_pinning import BASE, call, list_request, list_response, lock, policy
+from test_adaptive_pinning import BASE, list_request, list_response, lock, policy
 from test_runtime import make_guard, sent_to_client
 
 
@@ -123,3 +123,11 @@ def test_existing_pin_is_never_overwritten(tmp_path):
 def test_invalid_evidence_mode():
     with pytest.raises(ValueError):
         Policy.from_dict({"tools": {"drift_evidence": "raw"}})
+
+
+def test_exclusive_candidate_creation_refuses_existing_file(tmp_path):
+    path = tmp_path / "candidate.lock"
+    write_exclusive(path, b"first")
+    with pytest.raises(FileExistsError):
+        write_exclusive(path, b"second")
+    assert path.read_bytes() == b"first"
