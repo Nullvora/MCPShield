@@ -407,7 +407,8 @@ class StdioGuard:
                 # may be deduplicated independently. Recovery is recorded as well.
                 if ev["classification"] != "unchanged" or (previous is not None and previous != observed):
                     decision = ("block" if self.policy.enforce else "flag") if reason else (
-                        "normalize" if tool is not original else "allow")
+                        ("normalize" if self.policy.enforce else "flag")
+                        if self.policy.pinning_mode == "adaptive" and ev["classification"] == "cosmetic_title" else "allow")
                     self._log("pin_drift", tool=name, decision=decision, previous_observed_hash=previous, **ev)
                 if name in self.pin_last_observed or len(self.pin_last_observed) < 4096:
                     self.pin_last_observed[name] = observed

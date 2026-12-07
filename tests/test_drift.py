@@ -131,3 +131,14 @@ def test_exclusive_candidate_creation_refuses_existing_file(tmp_path):
     with pytest.raises(FileExistsError):
         write_exclusive(path, b"second")
     assert path.read_bytes() == b"first"
+
+
+def test_monitor_cosmetic_observation_is_flagged_not_normalized(tmp_path):
+    g, out = make_guard(Policy.from_dict({"mode": "monitor", "tools": {"pinning_mode": "adaptive"}}), lock())
+    path = tmp_path / "audit.jsonl"
+    g.audit = AuditLog(path)
+    tool = {**BASE, "title": "Echo tool "}
+    list_request(g, 1)
+    list_response(g, 1, [tool])
+    assert sent_to_client(out)[-1]["result"]["tools"] == [tool]
+    assert events(path)[0]["decision"] == "flag"

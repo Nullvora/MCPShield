@@ -38,6 +38,8 @@ def evidence(pinned: dict[str, Any] | None, live: dict[str, Any], fields: bool =
     if fields and verified:
         assert isinstance(old, dict)
         deltas = []
+        a: str | None
+        b: str | None
         for key in (*FIELDS, "other_metadata"):
             if key == "other_metadata":
                 before = {k: v for k, v in old.items() if k not in FIELDS}
