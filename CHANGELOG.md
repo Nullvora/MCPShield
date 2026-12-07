@@ -2,7 +2,7 @@
 
 ## 1.1.1rc5 — 2026-12-07 (candidate)
 
-- Fix Unicode encoding failures in human-facing CLI output on redirected legacy Windows consoles. Preserve Unicode report content and proxy stdout. Add a subprocess regression using strict cp1252 output.
+- Fix the report-written confirmation on legacy-encoded consoles, including Windows: use an ASCII status marker and escape unrepresentable display-path characters. Report contents, machine-readable output and proxy streams remain unchanged. Add a strict cp1252 subprocess regression.
 
 ## 1.1.1rc4 — 2026-12-07 (distribution candidate)
 

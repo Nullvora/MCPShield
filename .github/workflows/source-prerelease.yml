@@ -63,4 +63,4 @@ jobs:
           (cd dist && sha256sum --check SHA256SUMS)
           gh release create "$tag" dist/*.whl dist/*.tar.gz dist/SHA256SUMS \
             --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc5 — source beta" \
-            --notes "Windows legacy console encoding fix; qualified Python distribution; CLI and imports unchanged. Includes rc3 drift evidence. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."
+            --notes "Legacy console report-confirmation fix; qualified Python distribution; CLI and imports unchanged. Includes rc3 drift evidence. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."

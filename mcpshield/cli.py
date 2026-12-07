@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import shutil
@@ -16,6 +15,7 @@ from urllib.parse import urlparse
 import click
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 from mcpshield import __version__
 from mcpshield.models import ScanResult, ServerSpec, Severity
@@ -211,7 +211,10 @@ def scan(configs, auto, project, urls, stdio_cmds, headers, live, no_probe, prot
             console.print(f"[dim]{suppressed} finding(s) suppressed by baseline.[/dim]")
         for label, path in (("JSON", json_out), ("SARIF", sarif_out), ("HTML", html_out), ("Markdown", md_out)):
             if path and path != "-":
-                console.print(f"[green]✓[/green] {label} report: {path}")
+                # A legacy console may not support Unicode status symbols or paths.
+                # Escape only the display text, not files, JSON or protocol output.
+                display_path = str(path).encode(console.encoding, errors="backslashreplace").decode(console.encoding)
+                console.print(Text.assemble(("OK", "green"), f" {label} report: {display_path}"))
     sys.exit(_exit_code(result, fail_on))
 
 
@@ -678,15 +681,6 @@ def rules(as_json, as_md):
 
 
 def main() -> None:
-    # Redirected Windows streams can use cp1252 (or another legacy codec).
-    # Escape unrepresentable characters in console output rather than failing
-    # after a report has been written. Keep the caller's encoding and preserve
-    # full Unicode in report files; do not alter protocol streams' encoding.
-    for stream in (sys.stdout, sys.stderr):
-        if "proxy" in sys.argv[1:] and stream is sys.stdout:
-            continue
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
     cli(prog_name="mcpshield")
 
 
