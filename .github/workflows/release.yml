@@ -4,7 +4,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pypi-1.1.1rc4
+  group: pypi-1.1.1rc5
   cancel-in-progress: false
 jobs:
   verify:
@@ -20,12 +20,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v1.1.1rc4
+          tag=v1.1.1rc5
           test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
           target="$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)"
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$target"
           mkdir -p dist
-          gh release download "$tag" --dir dist --pattern 'nullvora_mcpshield-1.1.1rc4-py3-none-any.whl' --pattern 'nullvora_mcpshield-1.1.1rc4.tar.gz' --pattern 'SHA256SUMS'
+          gh release download "$tag" --dir dist --pattern 'nullvora_mcpshield-1.1.1rc5-py3-none-any.whl' --pattern 'nullvora_mcpshield-1.1.1rc5.tar.gz' --pattern 'SHA256SUMS'
           cd dist
           sha256sum --check SHA256SUMS
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq 3
@@ -34,8 +34,8 @@ jobs:
           import tarfile
           import zipfile
           from pathlib import Path
-          wheel = Path("nullvora_mcpshield-1.1.1rc4-py3-none-any.whl")
-          source = Path("nullvora_mcpshield-1.1.1rc4.tar.gz")
+          wheel = Path("nullvora_mcpshield-1.1.1rc5-py3-none-any.whl")
+          source = Path("nullvora_mcpshield-1.1.1rc5.tar.gz")
           with zipfile.ZipFile(wheel) as z:
               names = [n for n in z.namelist() if n.endswith(".dist-info/METADATA")]
               assert len(names) == 1
@@ -46,7 +46,7 @@ jobs:
               sm = email.message_from_bytes(t.extractfile(names[0]).read())
           for m in (wm, sm):
               assert m["Name"] == "nullvora-mcpshield"
-              assert m["Version"] == "1.1.1rc4"
+              assert m["Version"] == "1.1.1rc5"
           PY
           mv SHA256SUMS ../SHA256SUMS
       - name: Validate and smoke test exact artifacts
@@ -57,8 +57,8 @@ jobs:
           python -m venv "$RUNNER_TEMP/pypi-smoke"
           "$RUNNER_TEMP/pypi-smoke/bin/python" -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/pypi-smoke/bin/mcpshield" --version | grep -F '1.1.1rc4'
-          "$RUNNER_TEMP/pypi-smoke/bin/python" -c 'import mcpshield; assert mcpshield.__version__ == "1.1.1rc4"'
+          "$RUNNER_TEMP/pypi-smoke/bin/mcpshield" --version | grep -F '1.1.1rc5'
+          "$RUNNER_TEMP/pypi-smoke/bin/python" -c 'import mcpshield; assert mcpshield.__version__ == "1.1.1rc5"'
       - uses: actions/upload-artifact@v4
         with: { name: verified-pypi-dist, path: dist/ }
   pypi:
