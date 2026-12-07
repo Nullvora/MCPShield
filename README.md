@@ -88,6 +88,10 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
+## Drift Intelligence (1.1.1rc3 candidate)
+
+Baseline-relative hashes, privacy-preserving field diffs, verified cross-session export and explicit lock approval. See [Drift Intelligence](docs/DRIFT_INTELLIGENCE.md). The install link above remains the previously verified rc2 release until rc3 assets are published.
+
 ## Quick start
 
 ```bash

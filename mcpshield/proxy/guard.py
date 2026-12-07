@@ -30,6 +30,7 @@ from mcpshield.auditlog import AuditLog
 from mcpshield.checks import capabilities as caps
 from mcpshield.checks.text import SECRET_PATTERNS, analyse_text
 from mcpshield.checks.tool_checks import check_tool
+from mcpshield.drift import evidence as drift_evidence
 from mcpshield.models import ServerInventory, Severity
 from mcpshield.pinning import classify_tool_change, tool_digest
 from mcpshield.proxy.policy import Policy
@@ -80,6 +81,8 @@ class StdioGuard:
                  exporter: Any = None, capture_arguments: bool = False):
         if policy.mode not in ("enforce", "monitor"):
             raise ValueError("policy mode must be enforce or monitor")
+        if policy.drift_evidence not in ("fields", "hashes"):
+            raise ValueError("invalid drift evidence mode")
         if policy.pinning_mode not in ("strict", "adaptive"):
             raise ValueError("invalid pinning mode")
         if type(policy.max_pin_age_seconds) is not int or not 0 <= policy.max_pin_age_seconds <= 86400:
@@ -120,6 +123,7 @@ class StdioGuard:
         self.pin_generation = 0
         self._pin_lock = threading.RLock()
         self.pin_audit_seen: set[tuple[str, str]] = set()
+        self.pin_last_observed: dict[str, str] = {}
         self.session_caps: dict[str, list[str]] = {}
         self.alerted: set[str] = set()
 
@@ -364,6 +368,7 @@ class StdioGuard:
             if not isinstance(tool, dict):
                 continue
             name = str(tool.get("name", ""))
+            original = tool
             reason = self.policy.tool_permitted(name)
             # Within one paginated inventory, a repeated name is ambiguous,
             # even if the second definition appears unchanged.
@@ -394,6 +399,18 @@ class StdioGuard:
                         reason = f"definition changed since pinning (possible rug pull): {change}"
                 elif pinned[name].get("digest") != tool_digest(tool):
                     reason = "definition changed since pinning (possible rug pull)"
+            if pinned is not None and self.audit is not None:
+                ev = drift_evidence(pinned.get(name), original, self.policy.drift_evidence == "fields")
+                observed = ev["observed_hash"]
+                previous = self.pin_last_observed.get(name)
+                # Every changed observation is evidence, including repeats. Alerts
+                # may be deduplicated independently. Recovery is recorded as well.
+                if ev["classification"] != "unchanged" or (previous is not None and previous != observed):
+                    decision = ("block" if self.policy.enforce else "flag") if reason else (
+                        "normalize" if tool is not original else "allow")
+                    self._log("pin_drift", tool=name, decision=decision, previous_observed_hash=previous, **ev)
+                if name in self.pin_last_observed or len(self.pin_last_observed) < 4096:
+                    self.pin_last_observed[name] = observed
             if reason:
                 self.pin_checked_at.pop(name, None)
                 hidden[name] = reason

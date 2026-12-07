@@ -83,3 +83,7 @@ Use with a reviewed `--lock` file. Strict mode remains the default. Adaptive mod
 Revalidation is demand-driven, not background polling: after expiry, calls are blocked in enforce mode until the client requests and receives a fresh `tools/list`. First-page requests and list-change notifications invalidate the cache; stale in-flight list responses cannot re-establish it. Concurrent listings may require retrying. This does not detect unchanged metadata with altered server behavior, eliminate races after inspection, attest server code, or replace process isolation. Use an independently reviewed new lock to approve changes; never blindly repin an untrusted server.
 
 Lock-backed listings reject duplicate or malformed names and limit a listing generation to 4,096 inspected definitions. Duplicate names across pages are denied. A fresh first-page listing can restore a previously denied tool only after rechecking it against policy and the reviewed baseline. This is not a complete pagination state machine; clients must use valid cursors and should retry after invalidation. The pin-cache lock makes inspection and invalidation coherent but cannot eliminate races between a decision and server execution.
+
+## Drift evidence
+
+See [Drift Intelligence](DRIFT_INTELLIGENCE.md) for baseline-relative hashes, privacy-preserving field deltas, per-observation evidence, verified cross-session export and explicit lock approval. Configure `tools.drift_evidence: fields` (default) or `hashes`. Raw tool definitions are not included in the new audit events.
