@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1rc4 — 2026-12-07 (distribution candidate)
+
+- Use the proposed Nullvora-qualified Python distribution name `nullvora-mcpshield` while preserving `mcpshield` imports and command-line interface.
+- Prepare a manual, gated PyPI Trusted Publishing workflow for verified GitHub release artifacts. No registry ownership or availability is assumed.
+
 ## 1.1.1rc3 — 2026-12-07 (candidate)
 
 - Record baseline-relative full-definition hashes and privacy-preserving field deltas for each changed observation, including repeated cosmetic changes and returns to baseline.

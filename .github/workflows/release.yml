@@ -1,39 +1,76 @@
-name: Release
+name: Publish verified release to PyPI
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: pypi-1.1.1rc4
+  cancel-in-progress: false
 jobs:
-  validate:
-    uses: ./.github/workflows/ci.yml
+  verify:
+    if: github.ref == 'refs/heads/main' && vars.MCPSHIELD_ENABLE_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Download immutable-version release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.1.1rc4
+          test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
+          target="$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')" = "$target"
+          mkdir -p dist
+          gh release download "$tag" --dir dist --pattern 'nullvora_mcpshield-1.1.1rc4-py3-none-any.whl' --pattern 'nullvora_mcpshield-1.1.1rc4.tar.gz' --pattern 'SHA256SUMS'
+          cd dist
+          sha256sum --check SHA256SUMS
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 3
+          python - <<'PY'
+          import email
+          import tarfile
+          import zipfile
+          from pathlib import Path
+          wheel = Path("nullvora_mcpshield-1.1.1rc4-py3-none-any.whl")
+          source = Path("nullvora_mcpshield-1.1.1rc4.tar.gz")
+          with zipfile.ZipFile(wheel) as z:
+              names = [n for n in z.namelist() if n.endswith(".dist-info/METADATA")]
+              assert len(names) == 1
+              wm = email.message_from_bytes(z.read(names[0]))
+          with tarfile.open(source) as t:
+              names = [n for n in t.getmembers() if n.name.count("/") == 1 and n.name.endswith("/PKG-INFO") and n.isfile()]
+              assert len(names) == 1
+              sm = email.message_from_bytes(t.extractfile(names[0]).read())
+          for m in (wm, sm):
+              assert m["Name"] == "nullvora-mcpshield"
+              assert m["Version"] == "1.1.1rc4"
+          PY
+          mv SHA256SUMS ../SHA256SUMS
+      - name: Validate and smoke test exact artifacts
+        run: |
+          set -euo pipefail
+          python -m pip install twine
+          python -m twine check dist/*
+          python -m venv "$RUNNER_TEMP/pypi-smoke"
+          "$RUNNER_TEMP/pypi-smoke/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/pypi-smoke/bin/mcpshield" --version | grep -F '1.1.1rc4'
+          "$RUNNER_TEMP/pypi-smoke/bin/python" -c 'import mcpshield; assert mcpshield.__version__ == "1.1.1rc4"'
+      - uses: actions/upload-artifact@v4
+        with: { name: verified-pypi-dist, path: dist/ }
   pypi:
-    needs: validate
-    # Explicitly enable only after configuring the protected environment and trusted publisher.
-    if: vars.MCPSHIELD_ENABLE_PUBLISH == 'true'
+    needs: verify
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      contents: write
       id-token: write
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: Check tag matches package version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python -c 'import os; from mcpshield import __version__; assert os.environ["RELEASE_TAG"] == "v" + __version__, "tag/version mismatch"'
-      - name: Refuse conflicting distribution name
-        run: |
-          python -c 'import tomllib; name = tomllib.load(open("pyproject.toml", "rb"))["project"]["name"]; assert name != "mcpshield", "PyPI distribution belongs to a different project; use an owned namespace for a new release"'
-      - run: python -m pip install build twine
-      - run: python -m build
-      - run: python -m twine check dist/*
+      - uses: actions/download-artifact@v4
+        with: { name: verified-pypi-dist, path: dist/ }
       - uses: pypa/gh-action-pypi-publish@release/v1
-      - uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
-          draft: true
-          generate_release_notes: true
+          packages-dir: dist/

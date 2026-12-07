@@ -3,7 +3,7 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mcpshield"
+name = "nullvora-mcpshield"
 dynamic = ["version"]
 description = "Security scanner, hardening checker and runtime guard for Model Context Protocol (MCP) servers and AI-agent configurations."
 readme = "README.md"

@@ -26,11 +26,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc3"'
+          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc4"'
           python -m venv "$RUNNER_TEMP/mcpshield-smoke"
           "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc3'
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc4'
           "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" scan "$GITHUB_WORKSPACE/tests/fixtures/vulnerable_config.json" --fail-on none
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum *.whl *.tar.gz > SHA256SUMS
@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v1.1.1rc3
+          tag=v1.1.1rc4
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; refusing to replace it."
             exit 1
@@ -62,5 +62,5 @@ jobs:
           fi
           (cd dist && sha256sum --check SHA256SUMS)
           gh release create "$tag" dist/*.whl dist/*.tar.gz dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc3 — source beta" \
-            --notes "Baseline-relative drift evidence, verified audit export and explicit reviewed-lock approval. Experimental adaptive pinning and demand-driven freshness. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."
+            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc4 — source beta" \
+            --notes "Distribution-only candidate with Nullvora-qualified Python package metadata; CLI and imports unchanged. Includes rc3 drift evidence. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."
