@@ -53,7 +53,7 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install
 
-**Public source prerelease: [1.1.1rc2](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc2).** Download the wheel and SHA256SUMS from the official GitHub release.
+**Public source prerelease: [1.1.1rc3](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc3).** Download the wheel and SHA256SUMS from the official GitHub release.
 
 **Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use the exact official wheel URL below, or download the wheel and verify its SHA-256 checksum before installing. Use a fresh virtual environment to avoid CLI/module conflicts.
 
@@ -62,12 +62,12 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install "https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc2/mcpshield-1.1.1rc2-py3-none-any.whl"
+python -m pip install "https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc3/mcpshield-1.1.1rc3-py3-none-any.whl"
 mcpshield --version
 mcpshield scan --auto
 ```
 
-Alternatively, install from the extracted tagged source archive as shown below. PyPI and public GHCR availability are not assumed.
+Alternatively, install from the extracted tagged source archive as shown below. PyPI and public GHCR availability are not assumed. For an offline Docker image, check the release assets and [distribution guide](docs/DISTRIBUTION.md).
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):
@@ -88,9 +88,9 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
-## Drift Intelligence (1.1.1rc3 candidate)
+## Drift Intelligence (1.1.1rc3)
 
-Baseline-relative hashes, privacy-preserving field diffs, verified cross-session export and explicit lock approval. See [Drift Intelligence](docs/DRIFT_INTELLIGENCE.md). The install link above remains the previously verified rc2 release until rc3 assets are published.
+Baseline-relative hashes, privacy-preserving field diffs, verified cross-session export and explicit lock approval. See [Drift Intelligence](docs/DRIFT_INTELLIGENCE.md). The release includes the validated wheel, source distribution and SHA-256 manifest.
 
 ## Quick start
 
@@ -103,7 +103,7 @@ mcpshield scan --auto --html report.html --sarif report.sarif
 ```
 
 ```text
-MCPShield v1.1.1rc2  ·  MCP security scanner by Nullvora
+MCPShield v1.1.1rc3  ·  MCP security scanner by Nullvora
 ╭────────────────── 7 server(s) from 1 target(s) ───────────────────╮
 │ Grade F  Risk 99/100  5 critical  9 high  5 medium  1 low  0 info │
 ╰───────────────────────────────────────────────────────────────────╯

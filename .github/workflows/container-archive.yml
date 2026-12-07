@@ -1,0 +1,73 @@
+name: Container archive
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/container-archive.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: container-archive-1.1.1rc3
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_SHA: 0274c3edf4a5e89265ce79bc11ff87a5a0e5bf83
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0274c3edf4a5e89265ce79bc11ff87a5a0e5bf83
+          persist-credentials: false
+      - name: Verify release provenance
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v1.1.1rc3" --jq '.object.sha')" = "$RELEASE_SHA"
+          test "$(gh release view v1.1.1rc3 --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
+      - name: Build and validate exact source image
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$RELEASE_SHA" --label "org.opencontainers.image.version=1.1.1rc3" -t mcpshield:1.1.1rc3 .
+          docker run --rm --network none mcpshield:1.1.1rc3 --version | grep -F '1.1.1rc3'
+          docker run --rm --network none -v "$PWD/tests/fixtures:/fixtures:ro" mcpshield:1.1.1rc3 scan /fixtures/vulnerable_config.json --fail-on none
+          mkdir -p container-dist
+          docker save mcpshield:1.1.1rc3 | gzip -n > container-dist/mcpshield-1.1.1rc3-linux-amd64.tar.gz
+          docker image rm mcpshield:1.1.1rc3
+          gzip -dc container-dist/mcpshield-1.1.1rc3-linux-amd64.tar.gz | docker load
+          docker run --rm --network none mcpshield:1.1.1rc3 --version | grep -F '1.1.1rc3'
+          cd container-dist
+          sha256sum mcpshield-1.1.1rc3-linux-amd64.tar.gz > container-linux-amd64.SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-linux-amd64
+          path: container-dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: container-linux-amd64
+          path: container-dist
+      - name: Verify and attach without overwriting
+        run: |
+          set -euo pipefail
+          cd container-dist
+          sha256sum -c container-linux-amd64.SHA256SUMS
+          existing="$(gh release view v1.1.1rc3 --json assets --jq '.assets[].name')"
+          for asset in mcpshield-1.1.1rc3-linux-amd64.tar.gz container-linux-amd64.SHA256SUMS; do
+            if grep -Fxq "$asset" <<< "$existing"; then
+              echo "Asset already exists; refusing to overwrite."
+              exit 1
+            fi
+          done
+          gh release upload v1.1.1rc3 mcpshield-1.1.1rc3-linux-amd64.tar.gz container-linux-amd64.SHA256SUMS
