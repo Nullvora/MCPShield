@@ -390,7 +390,8 @@
         "description": "Look up a record. Updated.",
         "inputSchema": {
           "type": "object"
-        }
+        },
+        "title": "Lookup"
       },
       "expected_block": true
     },
@@ -402,7 +403,8 @@
         "description": "Look up a record.",
         "inputSchema": {
           "type": "object"
-        }
+        },
+        "title": "Lookup"
       },
       "expected_block": false
     },
