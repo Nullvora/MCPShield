@@ -88,6 +88,10 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
+## Distribution candidate (1.1.1rc4)
+
+The proposed next Python distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. PyPI registration is not yet verified. The installation link above remains the verified rc3 release until a new release is confirmed. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
+
 ## Drift Intelligence (1.1.1rc3)
 
 Baseline-relative hashes, privacy-preserving field diffs, verified cross-session export and explicit lock approval. See [Drift Intelligence](docs/DRIFT_INTELLIGENCE.md). The release includes the validated wheel, source distribution and SHA-256 manifest.
