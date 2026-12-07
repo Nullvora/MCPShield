@@ -356,10 +356,17 @@ def _apply(decorators):
 @_apply(_common_live)
 def pin(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol, lock_file):
     """Record reviewed tool definitions in a lock file (commit it; verify later to catch rug pulls)."""
-    from mcpshield.pinning import write_lock
+    from mcpshield.drift import write_exclusive
+    from mcpshield.pinning import build_lock
 
+    if Path(lock_file).exists():
+        raise click.UsageError("lock already exists; pin to a new candidate file, then use approve-lock after review")
     invs = _live_inventories(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol)
-    lock = write_lock(lock_file, invs)
+    lock = build_lock(invs)
+    try:
+        write_exclusive(Path(lock_file), (json.dumps(lock, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
     n = sum(len(s["tools"]) for s in lock["servers"].values())
     console.print(f"[green]✓[/green] pinned {n} tool(s) from {len(lock['servers'])} server(s) → {lock_file}")
 
@@ -503,6 +510,54 @@ def wrap(config, policy_path, write):
 @cli.group()
 def audit():
     """Audit-log utilities."""
+
+
+@cli.command("approve-lock")
+@click.argument("current", type=click.Path(exists=True, dir_okay=False))
+@click.argument("candidate", type=click.Path(exists=True, dir_okay=False))
+@click.argument("output", type=click.Path(dir_okay=False))
+@click.option("--current-sha256", required=True, help="sha256: prefixed digest of reviewed current file.")
+@click.option("--candidate-sha256", required=True, help="sha256: prefixed digest of reviewed candidate file.")
+def approve_lock_command(current, candidate, output, current_sha256, candidate_sha256):
+    """Approve reviewed candidate bytes into a new lock; preserve the original."""
+    from mcpshield.drift import approve_lock
+
+    try:
+        approved = approve_lock(Path(current), Path(candidate), Path(output), current_sha256, candidate_sha256)
+    except (ValueError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Approved new lock: {approved}")
+
+
+@audit.command("drift")
+@click.argument("logs", nargs=-1, required=True, type=click.Path(exists=True, dir_okay=False))
+def audit_drift(logs):
+    """Export verified baseline-relative drift events as JSON Lines across sessions."""
+    from mcpshield.auditlog import verify as verify_log
+
+    paths = [Path(log).resolve() for log in logs]
+    if len(set(paths)) != len(paths):
+        raise click.UsageError("duplicate log paths")
+    # Read and verify the same snapshot to avoid a verify/read race on active logs.
+    # Use a private temporary directory and stream copies, never modify source logs.
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="mcpshield-drift-") as directory:
+        snapshots = []
+        for i, path in enumerate(paths):
+            copy = Path(directory) / f"{i}.jsonl"
+            shutil.copyfile(path, copy)
+            ok, _, _ = verify_log(copy)
+            if not ok:
+                raise click.ClickException(f"audit integrity check failed: {path.name}")
+            snapshots.append(copy)
+        for copy in snapshots:
+            with copy.open(encoding="utf-8") as stream:
+                for line in stream:
+                    if line.strip():
+                        record = json.loads(line)
+                        if record.get("event") == "pin_drift":
+                            click.echo(json.dumps(record, ensure_ascii=True, separators=(",", ":")))
 
 
 @audit.command("verify")

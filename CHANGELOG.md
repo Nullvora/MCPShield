@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1rc3 — 2026-12-07 (candidate)
+
+- Record baseline-relative full-definition hashes and privacy-preserving field deltas for each changed observation, including repeated cosmetic changes and returns to baseline.
+- Add verified multi-session drift JSONL export and explicit reviewed-lock approval to a new file.
+- Existing lock paths are no longer overwritten by the pin CLI; prepare candidates separately.
+- Add incremental poisoning, privacy, tampering and approval regression tests.
+
 ## 1.1.1rc2 — 2026-12-06 (source prerelease candidate)
 
 - Add experimental opt-in adaptive runtime pinning: narrowly normalize ASCII title padding to the exact reviewed title; keep description, schema and other metadata changes blocked for review.

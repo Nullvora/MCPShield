@@ -5,5 +5,5 @@
 Built by Nullvora (https://nullvora.com).
 """
 
-__version__ = "1.1.1rc2"
+__version__ = "1.1.1rc3"
 __all__ = ["__version__"]

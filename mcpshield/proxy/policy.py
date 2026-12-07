@@ -42,6 +42,7 @@ class Policy:
     allow_tools: list[str] = field(default_factory=list)
     require_pinned: bool = False
     pinning_mode: str = "strict"
+    drift_evidence: str = "fields"  # fields | hashes; never raw metadata
     max_pin_age_seconds: int = 0
     deny_paths: list[str] = field(default_factory=lambda: list(DEFAULT_DENY_PATHS))
     deny_url_private: bool = True
@@ -92,6 +93,9 @@ class Policy:
         p.pinning_mode = tools.get("pinning_mode", p.pinning_mode)
         if p.pinning_mode not in ("strict", "adaptive"):
             raise ValueError("tools.pinning_mode must be strict or adaptive")
+        p.drift_evidence = tools.get("drift_evidence", p.drift_evidence)
+        if p.drift_evidence not in ("fields", "hashes"):
+            raise ValueError("tools.drift_evidence must be fields or hashes")
         p.max_pin_age_seconds = tools.get("max_pin_age_seconds", p.max_pin_age_seconds)
         if type(p.max_pin_age_seconds) is not int or not 0 <= p.max_pin_age_seconds <= 86400:
             raise ValueError("tools.max_pin_age_seconds must be an integer from 0 to 86400")
@@ -239,6 +243,7 @@ tools:
   allow: []                # if set, ONLY these tools are exposed
   require_pinned: false    # with --lock: hide unreviewed tools
   pinning_mode: strict     # adaptive only normalizes reviewed ASCII title padding
+  drift_evidence: fields   # fields or hashes; no raw definition values
   max_pin_age_seconds: 0   # 0 disables expiry; otherwise require a fresh tools/list (1–86400)
 
 arguments:
