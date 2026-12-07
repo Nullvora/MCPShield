@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: container-prerelease-1.1.1rc2
+  group: container-prerelease-1.1.1rc3
   cancel-in-progress: false
 jobs:
   publish:
@@ -18,12 +18,12 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/nullvora/mcpshield
-      VERSION: 1.1.1rc2
-      RELEASE_SHA: d1515a8ffdf586863bdbb5bea7de0c13fb4fec26
+      VERSION: 1.1.1rc3
+      RELEASE_SHA: 0274c3edf4a5e89265ce79bc11ff87a5a0e5bf83
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d1515a8ffdf586863bdbb5bea7de0c13fb4fec26
+          ref: 0274c3edf4a5e89265ce79bc11ff87a5a0e5bf83
           persist-credentials: false
       - name: Verify published source release
         env:
