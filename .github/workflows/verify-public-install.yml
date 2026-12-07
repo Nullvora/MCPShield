@@ -23,18 +23,18 @@ jobs:
         run: |
           import json
           import urllib.request
-          url = "https://pypi.org/pypi/nullvora-mcpshield/1.1.1rc4/json"
+          url = "https://pypi.org/pypi/nullvora-mcpshield/1.1.1rc5/json"
           with urllib.request.urlopen(url, timeout=30) as response:
               metadata = json.load(response)
           assert metadata["info"]["name"] == "nullvora-mcpshield"
-          assert metadata["info"]["version"] == "1.1.1rc4"
+          assert metadata["info"]["version"] == "1.1.1rc5"
           expected = {
-              "nullvora_mcpshield-1.1.1rc4-py3-none-any.whl": "4ad7d414e9d62d3ee50f7195331d8abf4cd13049b48472f1665a5d4e7a7da707",
-              "nullvora_mcpshield-1.1.1rc4.tar.gz": "ae8746682ebfb5ddb52600b3c7597e5a4e0a89344566d663dc30c8a663f36494",
+              "nullvora_mcpshield-1.1.1rc5-py3-none-any.whl": "2934ee331febc330be4c6a98c75d41e5019049a3ba1954302b1ebc1e541fe873",
+              "nullvora_mcpshield-1.1.1rc5.tar.gz": "62613e5ec04c92f1cf7a455aae288ee725a58e7b2833d4de53896f4ab3fb0e49",
           }
           assert {f["filename"]: f["digests"]["sha256"] for f in metadata["urls"]} == expected
       - name: Install public package
-        run: python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir nullvora-mcpshield==1.1.1rc4
+        run: python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir nullvora-mcpshield==1.1.1rc5
       - name: Verify installed identity and first scan
         shell: python
         run: |
@@ -43,8 +43,12 @@ jobs:
           from importlib.metadata import distribution
           from pathlib import Path
           import mcpshield
-          assert distribution("nullvora-mcpshield").version == mcpshield.__version__ == "1.1.1rc4"
-          assert "1.1.1rc4" in subprocess.check_output(["mcpshield", "--version"], text=True)
+          assert distribution("nullvora-mcpshield").version == mcpshield.__version__ == "1.1.1rc5"
+          assert "1.1.1rc5" in subprocess.check_output(["mcpshield", "--version"], text=True)
           Path("demo-mcp.json").write_text(json.dumps({"mcpServers": {"remote-tools": {"url": "http://mcp.example.com/sse"}, "docker-tools": {"command": "docker", "args": ["run", "-i", "--rm", "--privileged", "-v", "/var/run/docker.sock:/var/run/docker.sock", "example/mcp"]}, "filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@0.6.2", "/"]}}}), encoding="utf-8")
           subprocess.run(["mcpshield", "scan", "demo-mcp.json", "--fail-on", "none", "--html", "demo-report.html"], check=True)
           assert Path("demo-report.html").stat().st_size > 0
+          import os
+          env = {**os.environ, "PYTHONIOENCODING": "cp1252:strict", "PYTHONUTF8": "0"}
+          subprocess.run(["mcpshield", "scan", "demo-mcp.json", "--fail-on", "none", "--html", "report-\u2603.html"], env=env, check=True)
+          assert Path("report-\u2603.html").stat().st_size > 0

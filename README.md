@@ -53,7 +53,7 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install — five-minute static scan
 
-**Public prerelease: [1.1.1rc4 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc4/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc4).**
+**Public prerelease: [1.1.1rc5 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5).**
 
 **Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use `nullvora-mcpshield` or the exact official GitHub wheel URL. Use a fresh virtual environment to avoid CLI/module conflicts.
 
@@ -62,14 +62,14 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install nullvora-mcpshield==1.1.1rc4
+python -m pip install nullvora-mcpshield==1.1.1rc5
 mcpshield --version
 mcpshield scan --auto
 ```
 
 No MCP server configured yet? Try the [five-minute demo](docs/FIRST_SCAN.md) with a deliberately insecure synthetic configuration. It does not launch MCP servers, contact the example endpoints or require credentials.
 
-Alternatively, install the [official rc4 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc4/nullvora_mcpshield-1.1.1rc4-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
+Alternatively, install the [official rc5 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc5/nullvora_mcpshield-1.1.1rc5-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):
@@ -90,7 +90,7 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
-## Python distribution (1.1.1rc4)
+## Python distribution (1.1.1rc5)
 
 The official PyPI distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. The public beta release was uploaded using GitHub OIDC Trusted Publishing. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
 

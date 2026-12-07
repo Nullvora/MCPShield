@@ -9,11 +9,11 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install nullvora-mcpshield==1.1.1rc4
+python -m pip install nullvora-mcpshield==1.1.1rc5
 mcpshield --version
 ```
 
-The version should be 1.1.1rc4. Do not install the unrelated bare PyPI distribution mcpshield.
+The version should be 1.1.1rc5. Do not install the unrelated bare PyPI distribution mcpshield.
 
 ## 2. Save the demo fixture
 
