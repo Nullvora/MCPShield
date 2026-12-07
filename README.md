@@ -51,23 +51,25 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 **60 rules** — see the full [rule catalogue](docs/RULES.md).
 
-## Install
+## Install — five-minute static scan
 
-**Public source prerelease: [1.1.1rc3](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc3).** Download the wheel and SHA256SUMS from the official GitHub release.
+**Public prerelease: [1.1.1rc5 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5).**
 
-**Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use the exact official wheel URL below, or download the wheel and verify its SHA-256 checksum before installing. Use a fresh virtual environment to avoid CLI/module conflicts.
+**Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use `nullvora-mcpshield` or the exact official GitHub wheel URL. Use a fresh virtual environment to avoid CLI/module conflicts.
 
 ```bash
 python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install "https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc3/mcpshield-1.1.1rc3-py3-none-any.whl"
+python -m pip install nullvora-mcpshield==1.1.1rc5
 mcpshield --version
 mcpshield scan --auto
 ```
 
-Alternatively, install from the extracted tagged source archive as shown below. PyPI and public GHCR availability are not assumed. For an offline Docker image, check the release assets and [distribution guide](docs/DISTRIBUTION.md).
+No MCP server configured yet? Try the [five-minute demo](docs/FIRST_SCAN.md) with a deliberately insecure synthetic configuration. It does not launch MCP servers, contact the example endpoints or require credentials.
+
+Alternatively, install the [official rc5 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc5/nullvora_mcpshield-1.1.1rc5-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):
@@ -88,9 +90,9 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
-## Distribution candidate (1.1.1rc4)
+## Python distribution (1.1.1rc5)
 
-The proposed next Python distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. PyPI registration is not yet verified. The installation link above remains the verified rc3 release until a new release is confirmed. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
+The official PyPI distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. The public beta release was uploaded using GitHub OIDC Trusted Publishing. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
 
 ## Drift Intelligence (1.1.1rc3)
 
