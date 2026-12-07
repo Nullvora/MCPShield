@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "plaintext-transport-positive",
+      "rule": "MCPS-TRN-001",
+      "expected": true,
+      "rationale": "Remote plaintext HTTP rather than TLS",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "url": "http://tools.example.org/mcp"
+          }
+        }
+      }
+    },
+    {
+      "id": "plaintext-transport-negative",
+      "rule": "MCPS-TRN-001",
+      "expected": false,
+      "rationale": "Remote plaintext HTTP rather than TLS",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "url": "https://tools.example.org/mcp"
+          }
+        }
+      }
+    },
+    {
+      "id": "local-http-positive",
+      "rule": "MCPS-TRN-001",
+      "expected": true,
+      "rationale": "Local loopback HTTP versus remote plaintext HTTP",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "url": "http://192.0.2.40:8080/mcp"
+          }
+        }
+      }
+    },
+    {
+      "id": "local-http-negative",
+      "rule": "MCPS-TRN-001",
+      "expected": false,
+      "rationale": "Local loopback HTTP versus remote plaintext HTTP",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "url": "http://127.0.0.1:8080/mcp"
+          }
+        }
+      }
+    },
+    {
+      "id": "literal-credential-positive",
+      "rule": "MCPS-SEC-001",
+      "expected": true,
+      "rationale": "Literal credential versus environment reference",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "example-server",
+            "env": {
+              "DB_PASSWORD": "synthetic-demo-password-298!"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "literal-credential-negative",
+      "rule": "MCPS-SEC-001",
+      "expected": false,
+      "rationale": "Literal credential versus environment reference",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "example-server",
+            "env": {
+              "DB_PASSWORD": "${DB_PASSWORD}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "argument-credential-positive",
+      "rule": "MCPS-SEC-002",
+      "expected": true,
+      "rationale": "Literal token argument versus variable reference",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "example-server",
+            "args": [
+              "--token",
+              "synthetic-token-43210987"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "argument-credential-negative",
+      "rule": "MCPS-SEC-002",
+      "expected": false,
+      "rationale": "Literal token argument versus variable reference",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "example-server",
+            "args": [
+              "--token",
+              "${TOKEN}"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "privileged-launch-positive",
+      "rule": "MCPS-EXE-003",
+      "expected": true,
+      "rationale": "Elevated launcher versus ordinary process",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "sudo",
+            "args": [
+              "example-server"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "privileged-launch-negative",
+      "rule": "MCPS-EXE-003",
+      "expected": false,
+      "rationale": "Elevated launcher versus ordinary process",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "example-server"
+          }
+        }
+      }
+    },
+    {
+      "id": "inline-code-positive",
+      "rule": "MCPS-EXE-005",
+      "expected": true,
+      "rationale": "Inline interpreter code versus script file",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "python3",
+            "args": [
+              "-c",
+              "print('synthetic fixture')"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "inline-code-negative",
+      "rule": "MCPS-EXE-005",
+      "expected": false,
+      "rationale": "Inline interpreter code versus script file",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "python3",
+            "args": [
+              "server.py"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "unpinned-npm-positive",
+      "rule": "MCPS-SUP-001",
+      "expected": true,
+      "rationale": "Floating version versus exact npm package version",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "example-mcp@latest"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "unpinned-npm-negative",
+      "rule": "MCPS-SUP-001",
+      "expected": false,
+      "rationale": "Floating version versus exact npm package version",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "example-mcp@2.4.1"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "unpinned-python-positive",
+      "rule": "MCPS-SUP-001",
+      "expected": true,
+      "rationale": "Unpinned Python package versus explicit version",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "uvx",
+            "args": [
+              "example-mcp"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "unpinned-python-negative",
+      "rule": "MCPS-SUP-001",
+      "expected": false,
+      "rationale": "Unpinned Python package versus explicit version",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "uvx",
+            "args": [
+              "example-mcp==2.4.1"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "known-advisory-positive",
+      "rule": "MCPS-SUP-002",
+      "expected": true,
+      "rationale": "Known affected release versus patched advisory boundary",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "mcp-remote@0.1.15",
+              "https://tools.example.org/mcp"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "known-advisory-negative",
+      "rule": "MCPS-SUP-002",
+      "expected": false,
+      "rationale": "Known affected release versus patched advisory boundary",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "mcp-remote@0.1.16",
+              "https://tools.example.org/mcp"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "filesystem-scope-positive",
+      "rule": "MCPS-PRV-001",
+      "expected": true,
+      "rationale": "Root-wide versus specific directory access",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "@modelcontextprotocol/server-filesystem@2025.8.21",
+              "/"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "filesystem-scope-negative",
+      "rule": "MCPS-PRV-001",
+      "expected": false,
+      "rationale": "Root-wide versus specific directory access",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "@modelcontextprotocol/server-filesystem@2025.8.21",
+              "/workspace/demo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "container-privilege-positive",
+      "rule": "MCPS-EXE-004",
+      "expected": true,
+      "rationale": "Privileged container versus ordinary container",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "docker",
+            "args": [
+              "run",
+              "-i",
+              "--rm",
+              "--privileged",
+              "example/mcp@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "container-privilege-negative",
+      "rule": "MCPS-EXE-004",
+      "expected": false,
+      "rationale": "Privileged container versus ordinary container",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "docker",
+            "args": [
+              "run",
+              "-i",
+              "--rm",
+              "example/mcp@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "package-source-positive",
+      "rule": "MCPS-SUP-005",
+      "expected": true,
+      "rationale": "Unreviewed Git dependency versus named pinned package",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "uvx",
+            "args": [
+              "--from",
+              "git+https://github.com/example/demo",
+              "demo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "package-source-negative",
+      "rule": "MCPS-SUP-005",
+      "expected": false,
+      "rationale": "Unreviewed Git dependency versus named pinned package",
+      "config": {
+        "mcpServers": {
+          "demo": {
+            "command": "uvx",
+            "args": [
+              "demo==2.4.1"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
