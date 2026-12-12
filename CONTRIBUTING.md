@@ -3,13 +3,17 @@
 Thanks for helping secure the MCP ecosystem! Detection rules, advisory data, false-positive reports and docs are
 all valuable contributions.
 
+## First contribution
+
+Try the [five-minute demo](docs/FIRST_SCAN.md), report a sanitized false positive or missed finding, or propose a matched benign/adversarial configuration pair in [the benchmark](benchmarks/README.md). Explain the expected rule before running it. New contributors need not implement a detection rule to help. Use existing issues before opening duplicates.
+
 ## Development setup
 
 ```bash
 git clone https://github.com/Nullvora/MCPShield && cd MCPShield
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"          # includes the official `mcp` SDK used by the live test servers
-pytest                           # ~130 tests; live tests start local fixture servers
+pytest                           # live tests start local fixture servers
 ruff check mcpshield tests && mypy mcpshield
 ```
 
@@ -39,8 +43,8 @@ tests/fixtures/servers/  poisoned, clean and 2026-07-28 fixture MCP servers
 3. Add a positive **and** a negative test. For live rules, extend a fixture server.
 4. Regenerate the catalogue: `mcpshield rules --markdown > docs/RULES.md`.
 
-Keep false positives low: before merging a tool-metadata heuristic, run it against real servers
-(`mcpshield scan <config> --live`) — see "Benchmark" in `docs/ARCHITECTURE.md`.
+Keep false positives low: before merging a tool-metadata heuristic, test against approved local fixture servers or explicitly authorized servers in an isolated environment
+(`mcpshield scan <config> --live` starts configured stdio servers) — see "Benchmark" in `docs/ARCHITECTURE.md`.
 
 ## Adding an advisory
 
