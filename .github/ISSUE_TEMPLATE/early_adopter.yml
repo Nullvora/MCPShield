@@ -1,0 +1,40 @@
+name: Early adopter interest
+description: Volunteer to evaluate MCPShield or explore a non-production team pilot.
+title: "[Early adopter] "
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Do not include personal contact details, secrets, employer/customer information you cannot disclose, private configs or vulnerability details. Participation is voluntary; no production approval, payment or support SLA is implied."
+  - type: dropdown
+    id: track
+    attributes:
+      label: Evaluation track
+      options:
+        - Individual first scan
+        - Independent security test cases
+        - Team pilot discovery
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to evaluate?
+      description: "Describe your objective in non-sensitive terms."
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system / Python / MCP client (optional)
+  - type: textarea
+    id: controls
+    attributes:
+      label: Desired security controls or integration requirements (optional)
+      description: "Keep this high-level; do not include internal architecture or endpoints."
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Participation boundaries
+      options:
+        - label: "I will use synthetic or authorized non-production inputs and keep sensitive information out of public issues."
+          required: true
