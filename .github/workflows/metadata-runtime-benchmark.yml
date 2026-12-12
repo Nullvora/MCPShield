@@ -1,0 +1,26 @@
+name: Metadata and runtime benchmark
+on:
+  pull_request:
+    paths: ["benchmarks/**", ".github/workflows/metadata-runtime-benchmark.yml"]
+  push:
+    branches: [main]
+    paths: ["benchmarks/**", ".github/workflows/metadata-runtime-benchmark.yml", "mcpshield/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install .
+      - run: python benchmarks/run_metadata_runtime.py --output metadata-runtime-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metadata-runtime-results
+          path: metadata-runtime-results.json
+          if-no-files-found: error
