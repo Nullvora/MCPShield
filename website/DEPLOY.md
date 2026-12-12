@@ -21,6 +21,6 @@ Cloudflare Pages should publish the files in this directory directly.
 
 ## Launch notes
 
-- MCPShield v1.1.1rc1 is intentionally described as a source beta.
+- MCPShield v1.1.1rc5 is a public beta available on PyPI.
 - The runtime guard is defense in depth, not an OS sandbox.
-- PyPI/container registry availability is not advertised until publishing is enabled.
+- PyPI installation is verified on Windows, macOS and Linux. GHCR remains private; do not advertise anonymous registry pulls. Verify the live installation block and feedback links after deployment.

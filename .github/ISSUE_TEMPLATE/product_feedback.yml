@@ -9,9 +9,14 @@ body:
     id: environment
     attributes:
       label: Version, operating system and MCP client
-      placeholder: "1.1.1rc1 / Ubuntu / client name"
+      placeholder: "1.1.1rc5 / Ubuntu / client name"
     validations:
       required: true
+  - type: dropdown
+    id: discovery
+    attributes:
+      label: Where did you discover MCPShield? (optional)
+      options: [GitHub, Reddit, LinkedIn, PyPI, Nullvora website, Other]
   - type: textarea
     id: goal
     attributes:

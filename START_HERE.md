@@ -1,13 +1,18 @@
-# MCPShield reviewed release candidate
+# Start here: MCPShield public beta
 
-Version **1.1.1rc1**, prepared 5 October 2026. Not yet published.
+The official Python distribution is [nullvora-mcpshield 1.1.1rc5](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/). Install in a clean virtual environment (Python 3.10+):
 
-1. Read [the engineering review](docs/RELEASE_REVIEW.md).
-2. Follow [README.md](README.md) to install and run the local demo.
-3. Read [known limitations](docs/LIMITATIONS.md) before using live scans or the guard.
-4. Review [the roadmap](docs/ROADMAP.md) and [publishing plan](docs/PUBLISHING.md).
-5. Approved destination: a public Nullvora/MCPShield repository. Organization
-   ownership and availability must be confirmed before publishing.
+```bash
+python -m pip install nullvora-mcpshield==1.1.1rc5
+mcpshield --version
+mcpshield scan --auto
+```
 
-The source archive excludes Git history, caches, local environments and build products.
-Existing license and attribution are retained. No API key is needed for the static demo.
+Do not install the unrelated bare PyPI name mcpshield. No API key or MCP server execution is required for static scans.
+
+- [Five-minute synthetic demo](docs/FIRST_SCAN.md) — even without an MCP client.
+- [Report your first scan](https://github.com/Nullvora/MCPShield/issues/new?template=product_feedback.yml) — tell us what worked and what did not.
+- [Contribute a benchmark case](benchmarks/README.md) — help measure false positives and missed findings.
+- [Contributing](CONTRIBUTING.md) and [known limitations](docs/LIMITATIONS.md).
+
+Do not share raw configurations, secrets or private endpoints. Report vulnerabilities privately via [SECURITY.md](SECURITY.md). The stdio guard is defense in depth, not a sandbox.

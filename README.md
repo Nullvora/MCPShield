@@ -20,6 +20,20 @@ Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
 </div>
 
+## Try MCPShield in five minutes
+
+Install the official public beta in a clean Python 3.10+ virtual environment:
+
+```bash
+python -m pip install nullvora-mcpshield==1.1.1rc5
+mcpshield --version
+mcpshield scan --auto
+```
+
+The bare PyPI name `mcpshield` is unrelated. Use the qualified name above. Static scanning does not start MCP servers. No configuration yet? Follow the [synthetic first-scan demo](docs/FIRST_SCAN.md).
+
+**[Report your first scan](https://github.com/Nullvora/MCPShield/issues/new?template=product_feedback.yml) · [Contribute a test case](benchmarks/README.md) · [View known limitations](docs/LIMITATIONS.md)**
+
 ---
 
 ## Why
