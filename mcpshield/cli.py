@@ -407,6 +407,8 @@ def verify(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol,
 @click.option("--policy", "policy_path", type=click.Path(exists=True, dir_okay=False), help="Policy YAML (see 'mcpshield init-policy').")
 @click.option("--audit-log", default=None, help="Hash-chained audit log path (default: ~/.mcpshield/audit/<name>.jsonl).")
 @click.option("--lock", "lock_file", type=click.Path(exists=True, dir_okay=False), help="Lock file; hide tools whose definition changed.")
+@click.option("--lock-signature", type=click.Path(exists=True, dir_okay=False), help="Require detached Ed25519 signature.")
+@click.option("--lock-public-key", type=click.Path(exists=True, dir_okay=False), help="Independently trusted Ed25519 public key.")
 @click.option("--name", default=None, help="Server name used in logs/lock lookups.")
 @click.option("--monitor", is_flag=True, help="Log only, never block (overrides policy mode).")
 @click.option("--otlp-endpoint", default=None, help="Export agent activity as OpenTelemetry traces (OTLP/HTTP JSON), e.g. http://localhost:4318. "
@@ -414,7 +416,7 @@ def verify(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol,
 @click.option("--otlp-header", "otlp_headers", multiple=True, help="Extra OTLP header 'key=value' (repeatable; also OTEL_EXPORTER_OTLP_HEADERS).")
 @click.option("--capture-args", is_flag=True, help="Include (secret-redacted) tool arguments in exported spans. Off by default.")
 @click.argument("command", nargs=-1, type=click.UNPROCESSED, required=True)
-def proxy(policy_path, audit_log, lock_file, name, monitor, otlp_endpoint, otlp_headers, capture_args, command):
+def proxy(policy_path, audit_log, lock_file, lock_signature, lock_public_key, name, monitor, otlp_endpoint, otlp_headers, capture_args, command):
     """Run an stdio MCP server behind the MCPShield runtime guard.
 
     \b
@@ -438,6 +440,20 @@ def proxy(policy_path, audit_log, lock_file, name, monitor, otlp_endpoint, otlp_
         raise click.ClickException(f"Invalid policy: {exc}") from exc
     if policy.require_pinned and not lock_file:
         raise click.UsageError("tools.require_pinned requires --lock")
+    if bool(lock_signature) != bool(lock_public_key) or (lock_signature and not lock_file):
+        raise click.UsageError("signed mode requires --lock, --lock-signature and --lock-public-key together")
+    verified_lock = None
+    try:
+        if lock_signature:
+            from mcpshield.provenance import verify_signed_lock
+
+            verified_lock, _ = verify_signed_lock(Path(lock_file), Path(lock_signature), Path(lock_public_key))
+        elif lock_file:
+            verified_lock = load_lock(lock_file)
+    except ImportError as exc:
+        raise click.ClickException("install nullvora-mcpshield[provenance] for signature support") from exc
+    except (ValueError, TypeError, OSError) as exc:
+        raise click.ClickException("lock loading or signature verification failed; server not started") from exc
     if monitor:
         policy.mode = "monitor"
     server_name = name or Path(next((a for a in cmd[1:] if not a.startswith("-")), cmd[0])).name.split("@")[0]
@@ -455,7 +471,7 @@ def proxy(policy_path, audit_log, lock_file, name, monitor, otlp_endpoint, otlp_
         exporter = OtlpExporter(otlp_endpoint, hdrs, os.environ.get("OTEL_SERVICE_NAME", "mcpshield"), resource)
     else:
         exporter = OtlpExporter.from_env(os.environ.get("OTEL_SERVICE_NAME", "mcpshield"), resource)
-    guard = StdioGuard(cmd[0], cmd[1:], policy, AuditLog(log_path), load_lock(lock_file) if lock_file else None, server_name,
+    guard = StdioGuard(cmd[0], cmd[1:], policy, AuditLog(log_path), verified_lock, server_name,
                        exporter=exporter, capture_arguments=capture_args)
     sys.exit(guard.run())
 
@@ -537,6 +553,41 @@ def review_lock_command(current, candidate, output, include_text):
     click.echo("Review written. No approval performed.")
     click.echo("Current: " + report["current_sha256"])
     click.echo("Candidate: " + report["candidate_sha256"])
+
+
+@cli.command("sign-lock")
+@click.argument("lock", type=click.Path(exists=True, dir_okay=False))
+@click.argument("signature", type=click.Path(dir_okay=False))
+@click.option("--private-key", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--reviewed-sha256", required=True, help="Exact SHA-256 digest from the reviewed lock.")
+def sign_lock_command(lock, signature, private_key, reviewed_sha256):
+    """Sign explicitly reviewed lock bytes with an offline Ed25519 key."""
+    from mcpshield.provenance import sign_lock
+
+    try:
+        actual = sign_lock(Path(lock), Path(private_key), Path(signature), reviewed_sha256)
+    except ImportError as exc:
+        raise click.ClickException("install nullvora-mcpshield[provenance] for signature support") from exc
+    except (ValueError, TypeError, OSError) as exc:
+        raise click.ClickException("lock signing failed; check reviewed digest, key and output") from exc
+    click.echo("Detached signature written for " + actual)
+
+
+@cli.command("verify-lock-signature")
+@click.argument("lock", type=click.Path(exists=True, dir_okay=False))
+@click.argument("signature", type=click.Path(exists=True, dir_okay=False))
+@click.option("--public-key", required=True, type=click.Path(exists=True, dir_okay=False))
+def verify_lock_signature_command(lock, signature, public_key):
+    """Verify exact lock bytes against an independently trusted public key."""
+    from mcpshield.provenance import verify_signed_lock
+
+    try:
+        _, actual = verify_signed_lock(Path(lock), Path(signature), Path(public_key))
+    except ImportError as exc:
+        raise click.ClickException("install nullvora-mcpshield[provenance] for signature support") from exc
+    except (ValueError, TypeError, OSError) as exc:
+        raise click.ClickException("lock signature verification failed") from exc
+    click.echo("Signature verified for " + actual)
 
 
 @cli.command("approve-lock")
