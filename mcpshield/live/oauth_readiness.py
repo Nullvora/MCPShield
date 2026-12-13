@@ -7,8 +7,8 @@ import re
 from typing import Any
 
 MAX_METADATA_BYTES = 256 * 1024
-_TOKEN = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
-_PARAM = re.compile(r'(' + _TOKEN + r')\s*=\s*(?:"((?:[^"\\\r\n]|\\[^\r\n])*)"|(' + _TOKEN + r'))\s*')
+_HTTP_FIELD_SYNTAX = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
+_PARAM = re.compile(r'(' + _HTTP_FIELD_SYNTAX + r')\s*=\s*(?:"((?:[^"\\\r\n]|\\[^\r\n])*)"|(' + _HTTP_FIELD_SYNTAX + r'))\s*')
 _SCOPE = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
 _MISSING = object()
 
