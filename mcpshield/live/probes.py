@@ -21,6 +21,7 @@ from mcpshield import __version__
 from mcpshield.checks.config_checks import is_loopback_host
 from mcpshield.checks.registry import make
 from mcpshield.live.client import MODERN_VERSION, CLIENT_INFO
+from mcpshield.live.oauth_readiness import bearer_parameters, fetch_metadata, issuer_readiness, resource_readiness
 from mcpshield.models import Finding, ServerInventory, ServerSpec, Severity
 
 EVIL_ORIGIN = "https://evil.mcpshield-probe.invalid"
@@ -53,21 +54,29 @@ def _post(client: Any, url: str, body: Any, headers: dict[str, str]) -> Any:
 
 def _is_public_https(url: str, allow_loopback: bool) -> tuple[bool, str]:
     """Return (safe_to_fetch, reason)."""
-    u = urlparse(url)
+    try:
+        u = urlparse(url)
+        port = u.port
+    except ValueError:
+        return False, "malformed URL"
+    if u.username is not None or u.password is not None or u.fragment:
+        return False, "userinfo or fragment"
     if u.scheme not in ("http", "https"):
         return False, f"non-web scheme '{u.scheme}:'"
     host = u.hostname or ""
     if not host:
         return False, "no host"
     try:
-        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(host, port or (443 if u.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
         addrs = {ipaddress.ip_address(i[4][0]) for i in infos}
     except (socket.gaierror, ValueError):
         return False, "unresolvable host"
+    if not addrs:
+        return False, "no resolved addresses"
     for a in addrs:
         if a.is_loopback and allow_loopback:
             continue
-        if a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast or a.is_unspecified:
+        if not a.is_global or a.is_reserved or a.is_multicast:
             return False, f"resolves to non-public address {a}"
     if u.scheme != "https" and not (allow_loopback and all(a.is_loopback for a in addrs)):
         return False, "plain http"
@@ -258,59 +267,61 @@ def _first_json(resp: Any) -> dict[str, Any]:
 def _probe_oauth(client: Any, spec: ServerSpec, inv: ServerInventory, loopback: bool) -> list[Finding]:
     out: list[Finding] = []
     url = spec.url or ""
-    www = _parse_www_authenticate(inv.http.get("www_authenticate", ""))
+    header = inv.http.get("www_authenticate", "")
+    www = bearer_parameters(header) or {}
     prm_url = www.get("resource_metadata")
-    prm: dict[str, Any] = {}
+    prm: dict[str, Any] | None = None
     unsafe: list[str] = []
     candidates = [prm_url] if prm_url else _well_known(url, "oauth-protected-resource")
     for cand in candidates:
         if not cand:
             continue
-        ok, why = _is_public_https(cand, allow_loopback=loopback)
+        ok, _ = _is_public_https(cand, allow_loopback=loopback)
         if not ok:
-            unsafe.append(f"resource_metadata {cand} ({why})")
+            unsafe.append("unsafe resource_metadata URL")
             continue
-        try:
-            r = client.get(cand, headers={"Accept": "application/json", **_UA})
-            if r.status_code == 200:
-                prm = r.json()
-                break
-        except Exception:  # noqa: BLE001
-            continue
+        prm = fetch_metadata(client, cand, {"Accept": "application/json", **_UA})
+        if prm is not None:
+            break
     inv.http["protected_resource_metadata"] = bool(prm)
+    readiness = resource_readiness(url, header, prm)
+    readiness["authorization_servers"] = []
+    inv.http["oauth_readiness"] = readiness
     if not prm:
         out.append(make("MCPS-HTTP-003", server=spec.name, location=url,
-                        evidence="WWW-Authenticate without resource_metadata and no /.well-known/oauth-protected-resource document"
-                        if not prm_url else f"resource_metadata URL did not return metadata: {prm_url}"))
-    servers = [s for s in (prm.get("authorization_servers") or []) if isinstance(s, str)]
+                        evidence="Protected Resource Metadata was not observed; retrieval may have failed"))
+    raw_servers = (prm or {}).get("authorization_servers")
+    servers = list(dict.fromkeys(s for s in raw_servers if isinstance(s, str) and s)) if isinstance(raw_servers, list) else []
+    readiness["authorization_server_count"] = len(servers)
+    readiness["authorization_server_limit_reached"] = len(servers) > 3
     for issuer in servers[:3]:
-        ok, why = _is_public_https(issuer, allow_loopback=loopback)
+        ok, _ = _is_public_https(issuer, allow_loopback=loopback)
         if not ok:
-            unsafe.append(f"authorization_server {issuer} ({why})")
+            unsafe.append("unsafe authorization_server URL")
+            readiness["authorization_servers"].append({"metadata": "indeterminate", "reason": "unsafe_issuer_url"})
             continue
-        meta: dict[str, Any] = {}
+        meta = None
         for cand in _well_known(issuer, "oauth-authorization-server") + _well_known(issuer, "openid-configuration"):
-            try:
-                r = client.get(cand, headers={"Accept": "application/json", **_UA})
-                if r.status_code == 200:
-                    meta = r.json()
-                    break
-            except Exception:  # noqa: BLE001
-                continue
-        if not meta:
+            meta = fetch_metadata(client, cand, {"Accept": "application/json", **_UA})
+            if meta is not None:
+                break
+        assessment = issuer_readiness(issuer, meta)
+        readiness["authorization_servers"].append(assessment)
+        if meta is None:
             continue
         inv.http.setdefault("authorization_servers", []).append(issuer)
-        if "S256" not in (meta.get("code_challenge_methods_supported") or []):
+        if assessment["pkce_s256"] != "advertised":
             out.append(make("MCPS-HTTP-004", server=spec.name, location=issuer,
-                            evidence=f"code_challenge_methods_supported={meta.get('code_challenge_methods_supported')}"))
-        if not meta.get("authorization_response_iss_parameter_supported"):
-            out.append(make("MCPS-HTTP-011", server=spec.name, location=issuer, evidence="authorization_response_iss_parameter_supported not true"))
+                            evidence="PKCE S256 not validly advertised in observed metadata"))
+        if assessment["response_iss"] != "advertised":
+            out.append(make("MCPS-HTTP-011", server=spec.name, location=issuer,
+                            evidence="RFC 9207 response issuer support not validly advertised"))
         for key in ("authorization_endpoint", "token_endpoint", "registration_endpoint", "jwks_uri"):
             ep = meta.get(key)
             if isinstance(ep, str) and ep:
-                ok, why = _is_public_https(ep, allow_loopback=loopback)
+                ok, _ = _is_public_https(ep, allow_loopback=loopback)
                 if not ok:
-                    unsafe.append(f"{key} {ep} ({why})")
+                    unsafe.append(f"unsafe {key} URL")
     if unsafe:
         out.append(make("MCPS-HTTP-005", server=spec.name, location=url, evidence="; ".join(unsafe)[:600]))
     return out
