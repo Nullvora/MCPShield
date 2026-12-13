@@ -1,6 +1,6 @@
 # Community feedback register
 
-Last reviewed: 2026-12-12. Source: [r/mcp launch discussion](https://www.reddit.com/r/mcp/comments/1ydreax/mcp_shield/), posted 2026-12-05. The register records feedback, implementation evidence, residual limitations and proposed next steps. It does not imply endorsement by commenters.
+Last reviewed: 2026-12-13. Source: [r/mcp launch discussion](https://www.reddit.com/r/mcp/comments/1ydreax/mcp_shield/), posted 2026-12-05. The register records feedback, implementation evidence, residual limitations and proposed next steps. It does not imply endorsement by commenters.
 
 | ID | Recommendation | Status and evidence | Remaining work |
 |---|---|---|---|
@@ -11,6 +11,9 @@ Last reviewed: 2026-12-12. Source: [r/mcp launch discussion](https://www.reddit.
 | CF-005 | Deliberate approval of changed definitions | Shipped: explicit new lock output and reviewed byte digests | Identity proof, signed provenance and approval access control remain open |
 | CF-006 | Clarify free/open-source versus commercial offerings | Apache-2.0 license and README clarify existing local scanner, guard and reporting; future hosted/team offerings are separate | Keep website and release messaging consistent; no promise of future commercial terms |
 | CF-007 | Enterprise interest in tool integrity and tamper-evident audit | LinkedIn feedback supplied by maintainer; [early adopter programme](EARLY_ADOPTERS.md) and [pilot discovery](PILOT_DISCOVERY.md) provide a controlled evaluation path | No external pilot confirmed; validate audit evidence, retention and approval needs with willing evaluators |
+
+| CF-008 | Narrow adaptive acceptance; metadata does not establish behavior (whoigitall, FizlandDev) | Existing strict/adaptive design retained; [PR 32](https://github.com/Nullvora/MCPShield/pull/32) merged complete bounded listing requirements | Real-client validation and behavior verification remain open |
+| CF-009 | Directional drift, declared safety transitions and new destination fields (Visible-Apartment-28) | [PR 33](https://github.com/Nullvora/MCPShield/pull/33) merged fixed-code directional triage; no trust expansion | Independent evaluation, nested schema semantics and provenance |
 
 ## Evidence and limitations
 

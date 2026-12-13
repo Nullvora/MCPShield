@@ -516,6 +516,25 @@ def audit():
     """Audit-log utilities."""
 
 
+@cli.command("review-lock")
+@click.argument("current", type=click.Path(exists=True, dir_okay=False))
+@click.argument("candidate", type=click.Path(exists=True, dir_okay=False))
+@click.argument("output", type=click.Path(dir_okay=False))
+@click.option("--include-text", is_flag=True, help="Include raw metadata in a local report; may contain secrets.")
+def review_lock_command(current, candidate, output, include_text):
+    """Compare two lock snapshots offline; never approve or overwrite them."""
+    from mcpshield.review import review
+
+    try:
+        report = review(Path(current), Path(candidate), Path(output), include_text)
+    except (ValueError, OSError, RecursionError, UnicodeError, OverflowError) as exc:
+        # Avoid echoing attacker-controlled JSON or sensitive paths.
+        raise click.ClickException("lock review failed; check inputs, bounds and output path") from exc
+    click.echo("Review written. No approval performed.")
+    click.echo("Current: " + report["current_sha256"])
+    click.echo("Candidate: " + report["candidate_sha256"])
+
+
 @cli.command("approve-lock")
 @click.argument("current", type=click.Path(exists=True, dir_okay=False))
 @click.argument("candidate", type=click.Path(exists=True, dir_okay=False))
