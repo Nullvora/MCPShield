@@ -37,6 +37,44 @@ def _destination(name: str) -> bool:
     return bool(set(re.findall(r"[a-z0-9]+", words.lower())) & DESTINATION_TOKENS)
 
 
+# Only traverse recognized schema-node positions; property names are not keywords.
+# Values under examples/default/const may themselves contain arbitrary objects.
+TEXT_KEYS = frozenset({"description", "title", "examples", "default", "const", "markdownDescription", "$comment"})
+SCHEMA_MAPS = frozenset({"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"})
+SCHEMA_SINGLE = frozenset({"items", "additionalProperties", "unevaluatedProperties", "unevaluatedItems",
+                           "contains", "propertyNames", "not", "if", "then", "else", "additionalItems"})
+SCHEMA_ARRAYS = frozenset({"allOf", "anyOf", "oneOf", "prefixItems"})
+
+
+def _schema_text(schema: Any) -> dict[tuple[str, ...], Any] | None:
+    """Bounded collection of annotations at recognized schema positions, never logged."""
+    result: dict[tuple[str, ...], Any] = {}
+    stack: list[tuple[tuple[str, ...], Any]] = [((), schema)]
+    visited = 0
+    while stack:
+        path, node = stack.pop()
+        visited += 1
+        if visited > 4096 or len(path) > 128 or len(stack) > 4096:
+            return None
+        if not isinstance(node, dict):
+            continue
+        for key, value in node.items():
+            if key in TEXT_KEYS:
+                result[path + (key,)] = value
+            elif key in SCHEMA_MAPS and isinstance(value, dict):
+                if len(value) + len(stack) > 4096:
+                    return None
+                stack.extend((path + (key, name), child) for name, child in value.items())
+            elif key in SCHEMA_SINGLE and isinstance(value, dict):
+                stack.append((path + (key,), value))
+            elif key in SCHEMA_ARRAYS or key == "items":
+                if isinstance(value, list):
+                    if len(value) + len(stack) > 4096:
+                        return None
+                    stack.extend((path + (key, str(index)), child) for index, child in enumerate(value))
+    return result
+
+
 def directional_signals(old: dict[str, Any], live: dict[str, Any], classification: str) -> dict[str, Any]:
     """Return bounded fixed codes/counts only. Never disclose property names or text."""
     signals: dict[str, dict[str, Any]] = {}
@@ -109,6 +147,19 @@ def directional_signals(old: dict[str, Any], live: dict[str, Any], classificatio
             if _changed({k: v for k, v in a.items() if k not in ignored},
                         {k: v for k, v in b.items() if k not in ignored}):
                 add("other_schema_constraints_changed", "medium")
+
+    for field, prefix in (("inputSchema", "input"), ("outputSchema", "output")):
+        if not _changed(old.get(field, MISSING), live.get(field, MISSING)):
+            continue
+        before_text = _schema_text(old.get(field))
+        after_text = _schema_text(live.get(field))
+        if before_text is None or after_text is None:
+            add(prefix + "_schema_text_comparison_incomplete", "high")
+            continue
+        keys = before_text.keys() | after_text.keys()
+        count = sum(_changed(before_text.get(k, MISSING), after_text.get(k, MISSING)) for k in keys)
+        if count:
+            add(prefix + "_schema_annotation_changed", "medium", count)
 
     if classification == "other_metadata":
         add("other_metadata_changed", "medium")
