@@ -274,6 +274,7 @@ class StdioGuard:
         if r:
             reasons.append(r)
         reasons += self.policy.check_arguments(args)
+        reasons += self.policy.check_exact_arguments(name, args)
         r = self.policy.rate_limited(name)
         if r:
             reasons.append(r)

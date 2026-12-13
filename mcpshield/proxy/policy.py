@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import fnmatch
+import hashlib
+import json
 import ipaddress
 import os
 import re
@@ -49,6 +51,7 @@ class Policy:
     deny_hosts: list[str] = field(default_factory=lambda: sorted(METADATA_HOSTS))
     deny_patterns: list[str] = field(default_factory=lambda: list(DEFAULT_DENY_PATTERNS))
     max_argument_bytes: int = 200_000
+    exact_per_tool_sha256: dict[str, frozenset[str]] = field(default_factory=dict)
     redact_secrets: bool = True
     block_injected_results: bool = False
     rate_default_per_minute: int = 120
@@ -108,6 +111,7 @@ class Policy:
         if "deny_patterns" in args:
             p.deny_patterns = list(args["deny_patterns"]) + (list(DEFAULT_DENY_PATTERNS) if args.get("extend_defaults", True) else [])
         p.max_argument_bytes = int(args.get("max_bytes", p.max_argument_bytes))
+        p.exact_per_tool_sha256 = _parse_exact_arguments(args.get("exact_per_tool_sha256", {}))
         res = data.get("results") or {}
         p.redact_secrets = bool(res.get("redact_secrets", p.redact_secrets))
         p.block_injected_results = bool(res.get("block_injection", p.block_injected_results))
@@ -153,10 +157,19 @@ class Policy:
         q.append(now)
         return None
 
+    def check_exact_arguments(self, name: str, arguments: Any) -> list[str]:
+        if name not in self.exact_per_tool_sha256:
+            return []
+        try:
+            digest = argument_digest(arguments)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            return ["exact argument constraint could not be evaluated"]
+        if digest not in self.exact_per_tool_sha256[name]:
+            return ["arguments do not match an explicitly allowed invocation"]
+        return []
+
     def check_arguments(self, arguments: Any) -> list[str]:
         problems: list[str] = []
-        import json
-
         blob = json.dumps(arguments, ensure_ascii=False)
         if len(blob.encode("utf-8")) > self.max_argument_bytes:
             problems.append(f"arguments exceed {self.max_argument_bytes} bytes")
@@ -210,6 +223,29 @@ class Policy:
         return problems
 
 
+def argument_digest(arguments: Any) -> str:
+    """Hash the entire parsed JSON argument object using deterministic UTF-8 serialization."""
+    if not isinstance(arguments, dict):
+        raise ValueError("arguments must be a JSON object")
+    raw = json.dumps(arguments, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def _parse_exact_arguments(value: Any) -> dict[str, frozenset[str]]:
+    if not isinstance(value, dict) or len(value) > 4096:
+        raise ValueError("arguments.exact_per_tool_sha256 must be a bounded mapping")
+    result: dict[str, frozenset[str]] = {}
+    total = 0
+    for name, digests in value.items():
+        if not isinstance(name, str) or not 0 < len(name) <= 1024 or not isinstance(digests, list):
+            raise ValueError("invalid exact argument constraint")
+        total += len(digests)
+        if total > 4096 or any(not isinstance(d, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", d) for d in digests):
+            raise ValueError("invalid or oversized exact argument digest list")
+        result[name] = frozenset(digests)
+    return result
+
+
 def _path_match(path: str, pattern: str) -> bool:
     if pattern.startswith("**/"):
         suffix = pattern[3:]
@@ -252,6 +288,7 @@ arguments:
   deny_private_networks: true
   deny_patterns: []        # regexes, added to built-ins (rm -rf /, curl|sh, /dev/tcp, ...)
   max_bytes: 200000
+  exact_per_tool_sha256: {} # exact names; lists of approved full argument-object SHA-256 digests
 
 results:
   redact_secrets: true     # mask API keys/tokens/private keys in tool output before the model sees them
