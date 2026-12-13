@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1rc6 — 2026-12-13 (candidate)
+
+- Require complete, bounded cursor chains for lock-backed tool inspection; reject stale or ambiguous sequences. Pinned calls before terminal pagination are no longer permitted.
+- Add directional triage for declared safety-hint changes and top-level input/schema drift, including heuristic destination-field signals. Risk labels do not expand trust or establish actual server behavior.
+- Add offline `review-lock` with exact snapshot digests, structured evidence and an explicitly opt-in unredacted local comparison; preserve input locks and require separate approval.
+- Run both internal synthetic benchmark workflows on code-change pull requests. No independent detection-accuracy claim.
+- Document community feedback and early-adopter evaluation. No new telemetry, autonomous refresh, signed provenance or behavioral attestation.
+
+Public PyPI installation remains on rc5 until rc6 artifacts are separately published and verified.
+
 ## 1.1.1rc5 — 2026-12-07 (candidate)
 
 - Fix the report-written confirmation on legacy-encoded consoles, including Windows: use an ASCII status marker and escape unrepresentable display-path characters. Report contents, machine-readable output and proxy streams remain unchanged. Add a strict cp1252 subprocess regression.
