@@ -37,6 +37,9 @@ from mcpshield.proxy.policy import Policy
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
 BLOCK_PREFIX = "⛔ Blocked by MCPShield policy"
+PIN_LIST_TIMEOUT = 60.0
+PIN_LIST_MAX_PAGES = 128
+PIN_CURSOR_MAX_LENGTH = 4096
 
 
 def redact_secrets(value: Any) -> tuple[Any, list[str]]:
@@ -121,6 +124,12 @@ class StdioGuard:
         self.tool_defs: dict[str, dict[str, Any]] = {}
         self.pin_checked_at: dict[str, float] = {}
         self.pin_generation = 0
+        self.pin_list_started: Optional[float] = None
+        self.pin_list_complete = False
+        self.pin_page_inflight = False
+        self.pin_next_cursor: Optional[str] = None
+        self.pin_seen_cursors: set[str] = set()
+        self.pin_pages = 0
         self._pin_lock = threading.RLock()
         self.pin_audit_seen: set[tuple[str, str]] = set()
         self.pin_last_observed: dict[str, str] = {}
@@ -213,9 +222,28 @@ class StdioGuard:
                 self.client_info = meta.get("io.modelcontextprotocol/clientInfo") or self.client_info
             if method == "tools/list":
                 with self._pin_lock:
-                    if self.lock is not None and not params.get("cursor"):
-                        self._invalidate_pins()
-                    self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": self.pin_generation}
+                    generation = self.pin_generation
+                    if self.lock is not None:
+                        cursor = params.get("cursor")
+                        if "cursor" not in params:
+                            self._invalidate_pins()
+                            self.pin_list_started = time.monotonic()
+                            self.pin_page_inflight = True
+                            generation = self.pin_generation
+                        elif (not self._valid_cursor(cursor) or self.pin_list_started is None
+                              or self._list_expired() or self.pin_list_complete or self.pin_page_inflight
+                              or cursor != self.pin_next_cursor or self.pin_pages >= PIN_LIST_MAX_PAGES):
+                            self._invalidate_pins()
+                            generation = -1
+                            self._log("guard_error", error="invalid or stale tool listing cursor")
+                            if self.policy.enforce:
+                                self.pending.pop(rid, None)
+                                self._list_error(rid)
+                                return
+                        else:
+                            self.pin_next_cursor = None
+                            self.pin_page_inflight = True
+                    self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": generation}
             if method == "tools/call":
                 if self._gate_call(rid, params, modern="_meta" in params and "io.modelcontextprotocol/protocolVersion" in (params.get("_meta") or {})):
                     return
@@ -228,6 +256,10 @@ class StdioGuard:
         self.stats["calls"] += 1
         reasons: list[str] = []
         with self._pin_lock:
+            if self.lock is not None and not self.pin_list_complete:
+                if self._list_expired():
+                    self._invalidate_pins()
+                reasons.append("tool listing incomplete or invalidated; complete tools/list first")
             if self.lock is not None and name not in self.tool_defs:
                 reasons.append("tool definition has not been inspected; request tools/list first")
             checked = self.pin_checked_at.get(name)
@@ -293,6 +325,16 @@ class StdioGuard:
 
         rid = msg.get("id")
         pending = self.pending.pop(rid, None)
+        if pending and pending[0] == "tools/list" and self.lock is not None and (
+                "error" in msg or not isinstance(msg.get("result"), dict)):
+            with self._pin_lock:
+                if self.calls.get(rid, {}).get("pin_generation") == self.pin_generation:
+                    self._invalidate_pins()
+            if "error" not in msg:
+                self._finish_call(rid, is_error=True, error_text="invalid tool listing")
+                if self.policy.enforce:
+                    self._list_error(rid)
+                    return
         if pending and "error" in msg and pending[0] in ("tools/call", "tools/list"):
             err = msg.get("error") or {}
             self._finish_call(rid, is_error=True, error_text=str(err.get("message", "error")) if isinstance(err, dict) else "error")
@@ -304,9 +346,16 @@ class StdioGuard:
         result = msg["result"]
         if req_method == "tools/list":
             with self._pin_lock:
-                stale = self.lock is not None and self.calls.get(rid, {}).get("pin_generation") != self.pin_generation
+                stale = self.lock is not None and (
+                    self.calls.get(rid, {}).get("pin_generation") != self.pin_generation
+                    or not self.pin_page_inflight or self._list_expired())
+                if stale and self.calls.get(rid, {}).get("pin_generation") == self.pin_generation:
+                    self._invalidate_pins()
                 if not stale:
-                    changed = self._filter_tools(result)
+                    if self.lock is None:
+                        changed = self._filter_tools(result)
+                    else:
+                        changed = self._accept_list_page(result)
             if stale:
                 self._log("guard_error", error="stale tool listing ignored")
                 self._finish_call(rid, is_error=True, error_text="stale tool listing")
@@ -337,10 +386,65 @@ class StdioGuard:
     def _invalidate_pins(self) -> None:
         with self._pin_lock:
             self.pin_generation += 1
+            self.pin_list_started = None
+            self.pin_list_complete = False
+            self.pin_page_inflight = False
+            self.pin_next_cursor = None
+            self.pin_seen_cursors.clear()
+            self.pin_pages = 0
             self.tool_defs.clear()
             self.pin_checked_at.clear()
             if self.lock is not None:
                 self.hidden_tools.clear()
+
+    @staticmethod
+    def _valid_cursor(cursor: Any) -> bool:
+        return isinstance(cursor, str) and 0 < len(cursor) <= PIN_CURSOR_MAX_LENGTH
+
+    def _list_expired(self) -> bool:
+        return self.pin_list_started is not None and time.monotonic() - self.pin_list_started >= PIN_LIST_TIMEOUT
+
+    def _list_error(self, rid: Any) -> None:
+        self._to_client({"jsonrpc": "2.0", "id": rid, "error": {
+            "code": -32000, "message": "MCPShield requires a fresh complete tools/list"}})
+
+    def _accept_list_page(self, result: dict[str, Any]) -> bool:
+        """Commit call eligibility only when a bounded cursor chain terminates."""
+        tools = result.get("tools")
+        names = [tool.get("name") if isinstance(tool, dict) else None for tool in tools] if isinstance(tools, list) else []
+        cursor = result.get("nextCursor")
+        valid = (
+            isinstance(tools, list)
+            and all(isinstance(name, str) and name for name in names)
+            and len(set(names)) == len(names)
+            and not any(name in self.tool_defs for name in names)
+            and len(self.tool_defs) + len(names) <= 4096
+            and self.pin_pages < PIN_LIST_MAX_PAGES
+            and ("nextCursor" not in result or (
+                self._valid_cursor(cursor) and cursor not in self.pin_seen_cursors
+                and self.pin_pages + 1 < PIN_LIST_MAX_PAGES))
+        )
+        if valid:
+            try:
+                changed = self._filter_tools(result)
+            except Exception:  # noqa: BLE001 - fail closed on malformed metadata
+                valid = False
+            else:
+                self.pin_pages += 1
+                self.pin_page_inflight = False
+                if isinstance(cursor, str):
+                    self.pin_seen_cursors.add(cursor)
+                    self.pin_next_cursor = cursor
+                else:
+                    self.pin_list_complete = True
+                return changed
+        self._invalidate_pins()
+        self._log("guard_error", error="invalid, duplicate or oversized tool listing page")
+        if self.policy.enforce:
+            result["tools"] = []
+            result.pop("nextCursor", None)
+            return True
+        return False
 
     def _filter_tools(self, result: dict[str, Any]) -> bool:
         tools = result.get("tools")

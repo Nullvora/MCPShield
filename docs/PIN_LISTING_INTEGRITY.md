@@ -1,0 +1,7 @@
+# Lock-backed tool listing integrity
+
+For a guard configured with a lock file, calls in enforcement mode require a complete current tools/list sequence. The first request omits cursor. Each continuation must use exactly the nextCursor supplied by the preceding accepted page, once, within the same inspection generation. A new root request or tools/list_changed notification invalidates the older sequence. Partial listings do not grant call eligibility.
+
+The guard bounds each inspection to 60 seconds from the root request, 128 pages, 4096 tool names and 4096 characters per nonempty cursor. A cyclic, malformed, unexpected or replayed cursor, duplicate name, oversized listing, failed continuation or expired response invalidates the inspection. Start a new root listing to recover. The deadline is checked on relevant requests/responses, not by a background timer. Existing per-tool inspection expiry still applies. Monitor mode records violations without enforcing these listing restrictions. Unpinned sessions retain their existing behavior.
+
+This is client-driven pagination hardening, not autonomous protocol refresh. It does not prove a server's behavior, prevent a server from omitting tools, cancel outstanding requests, or make policy checks atomic with server execution. A client that previously called a tool before finishing pagination must now complete the listing. Test real client interoperability before wider adoption.
