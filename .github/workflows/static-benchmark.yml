@@ -1,7 +1,7 @@
 name: Static configuration benchmark
 on:
   pull_request:
-    paths: ["benchmarks/**", ".github/workflows/static-benchmark.yml"]
+    paths: ["benchmarks/**", ".github/workflows/static-benchmark.yml", "mcpshield/**"]
   push:
     branches: [main]
     paths: ["benchmarks/**", ".github/workflows/static-benchmark.yml", "mcpshield/**"]

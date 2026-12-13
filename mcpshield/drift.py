@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from mcpshield.directional import directional_signals
 from mcpshield.pinning import canonical, classify_tool_change, tool_digest
 
 FIELDS = ("name", "title", "description", "inputSchema", "outputSchema", "annotations")
@@ -51,6 +52,7 @@ def evidence(pinned: dict[str, Any] | None, live: dict[str, Any], fields: bool =
             if a != b:
                 deltas.append({"field": key, "before_hash": a, "after_hash": b})
         result["delta"] = deltas
+        result["directional"] = directional_signals(old, live, change)
         if change == "cosmetic_title":
             a_title, b_title = old["title"], live["title"]
             result["title_padding"] = {

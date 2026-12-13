@@ -1,7 +1,7 @@
 name: Metadata and runtime benchmark
 on:
   pull_request:
-    paths: ["benchmarks/**", ".github/workflows/metadata-runtime-benchmark.yml"]
+    paths: ["benchmarks/**", ".github/workflows/metadata-runtime-benchmark.yml", "mcpshield/**"]
   push:
     branches: [main]
     paths: ["benchmarks/**", ".github/workflows/metadata-runtime-benchmark.yml", "mcpshield/**"]
