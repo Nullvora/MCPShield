@@ -26,11 +26,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc5"'
+          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc6"'
           python -m venv "$RUNNER_TEMP/mcpshield-smoke"
           "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip install dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc5'
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc6'
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" review-lock --help
           "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" scan "$GITHUB_WORKSPACE/tests/fixtures/vulnerable_config.json" --fail-on none
           cd "$GITHUB_WORKSPACE/dist"
           sha256sum *.whl *.tar.gz > SHA256SUMS
@@ -51,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v1.1.1rc5
+          tag=v1.1.1rc6
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; refusing to replace it."
             exit 1
@@ -62,5 +63,5 @@ jobs:
           fi
           (cd dist && sha256sum --check SHA256SUMS)
           gh release create "$tag" dist/*.whl dist/*.tar.gz dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc5 — source beta" \
-            --notes "Legacy console report-confirmation fix; qualified Python distribution; CLI and imports unchanged. Includes rc3 drift evidence. Strict pinning remains default. Metadata checks do not attest server behavior; use OS isolation. Validated by the CI matrix and isolated wheel smoke test. PyPI/GHCR availability is not implied."
+            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc6 — source beta" \
+            --notes "Complete bounded lock-backed tool listings, directional risk triage and offline lock review with explicit text opt-in. Existing strict pinning remains default; no automatic approval or behavior attestation. Clients must complete pagination before pinned calls. Validated by CI and isolated wheel smoke test. PyPI/GHCR availability is not implied."
