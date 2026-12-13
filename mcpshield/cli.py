@@ -366,6 +366,8 @@ def pin(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol, lo
     if Path(lock_file).exists():
         raise click.UsageError("lock already exists; pin to a new candidate file, then use approve-lock after review")
     invs = _live_inventories(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol)
+    if not invs or any(inv.errors for inv in invs) or len({inv.name for inv in invs}) != len(invs):
+        raise click.ClickException("incomplete or ambiguous live inventory; no trust decision made")
     lock = build_lock(invs)
     try:
         write_exclusive(Path(lock_file), (json.dumps(lock, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -383,6 +385,8 @@ def verify(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol,
 
     lock = load_lock(lock_file)
     invs = _live_inventories(configs, auto, project, urls, stdio_cmds, headers, timeout, protocol)
+    if not invs or any(inv.errors for inv in invs) or len({inv.name for inv in invs}) != len(invs):
+        raise click.ClickException("incomplete or ambiguous live inventory; no trust decision made")
     if any(inv.name not in lock.get("servers", {}) for inv in invs):
         raise click.UsageError("server is missing from the lock file; pin its reviewed definitions first")
     findings = verify_against_lock(invs, lock)

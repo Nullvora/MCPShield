@@ -512,16 +512,36 @@ class MCPSession:
 
     # ------------------------------------------------------------------ listing
     def list_all(self, method: str, key: str, limit_pages: int = 50) -> list[dict[str, Any]]:
+        if type(limit_pages) is not int or not 1 <= limit_pages <= 128:
+            raise MCPError("invalid listing page limit")
         items: list[dict[str, Any]] = []
         cursor: Optional[str] = None
+        seen_cursors: set[str] = set()
+        seen_names: set[str] = set()
         for _ in range(limit_pages):
-            params = {"cursor": cursor} if cursor else {}
+            params = {"cursor": cursor} if cursor is not None else {}
             res = self.request(method, params)
-            items += [i for i in res.get(key, []) if isinstance(i, dict)]
-            cursor = res.get("nextCursor")
-            if not cursor:
-                break
-        return items
+            if not isinstance(res, dict) or not isinstance(res.get(key), list):
+                raise MCPError("malformed listing result")
+            page = res[key]
+            if len(items) + len(page) > 4096:
+                raise MCPError("listing exceeds item limit")
+            for item in page:
+                if not isinstance(item, dict):
+                    raise MCPError("malformed listing item")
+                if key == "tools":
+                    name = item.get("name")
+                    if not isinstance(name, str) or not name or name in seen_names:
+                        raise MCPError("ambiguous tool names in listing")
+                    seen_names.add(name)
+                items.append(item)
+            if "nextCursor" not in res:
+                return items
+            cursor = res["nextCursor"]
+            if not isinstance(cursor, str) or not 0 < len(cursor) <= 4096 or cursor in seen_cursors:
+                raise MCPError("invalid or repeated listing cursor")
+            seen_cursors.add(cursor)
+        raise MCPError("listing page limit reached before terminal page")
 
     def close(self) -> None:
         self.transport.close()

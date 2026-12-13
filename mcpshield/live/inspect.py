@@ -67,7 +67,7 @@ def inspect_server(spec: ServerSpec, timeout: float = 20.0, prefer: str = "auto"
         try:
             return session.list_all(method, key)
         except MCPError as exc:
-            if exc.code != -32601:
+            if exc.code != -32601 or cap in caps or key == "tools":
                 inv.errors.append(f"{method}: {exc}")
             return []
 
