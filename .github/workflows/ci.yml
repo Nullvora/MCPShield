@@ -66,3 +66,24 @@ jobs:
         with: { python-version: "3.12" }
       - run: python -m pip install -e ".[dev]" "mcp>=1.23,<2"
       - run: pytest tests/test_live.py tests/test_observability.py
+  distributed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install PostgreSQL tools
+        run: |
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-17
+          fi
+      - name: Exercise the installed package against a disposable TLS cluster
+        env:
+          MCPSHIELD_PG_BIN: /usr/lib/postgresql/17/bin
+        run: |
+          python -m pip install ".[postgres]" -r examples/distributed/requirements.txt
+          python -m pip check
+          python -I -m pytest -q tests/test_distributed.py
+          python tests/langgraph_demo.py

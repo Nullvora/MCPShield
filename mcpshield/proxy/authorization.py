@@ -18,6 +18,7 @@ from types import MappingProxyType
 from typing import Any
 
 from mcpshield.proxy.policy import argument_digest
+from mcpshield.proxy.postgres import PostgresLedger
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,7 @@ class Authorization:
     audience: str
     destinations: Mapping[str, str]
     public_key: bytes
-    ledger: Path
+    ledger: Path | PostgresLedger
     lookup: Callable[[Binding], Grant | None]
 
     def __post_init__(self) -> None:
@@ -96,7 +97,10 @@ class Authorization:
             raise ValueError("invalid authorization configuration")
         Ed25519PublicKey.from_public_bytes(self.public_key)
         object.__setattr__(self, "destinations", MappingProxyType(fields))
-        object.__setattr__(self, "ledger", self.ledger.absolute())
+        if isinstance(self.ledger, Path):
+            object.__setattr__(self, "ledger", self.ledger.absolute())
+        elif type(self.ledger) is not PostgresLedger:
+            raise ValueError("invalid ledger backend")
 
     def consume(self, server: str, name: str, definition: dict[str, Any], arguments: dict[str, Any]) -> Grant:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -130,5 +134,8 @@ class Authorization:
         Ed25519PublicKey.from_public_bytes(self.public_key).verify(
             grant.signature, signing_bytes(binding, grant.grant_id, grant.issued_at, grant.expires_at)
         )
-        _consume(self.ledger, grant)
+        if isinstance(self.ledger, PostgresLedger):
+            self.ledger.consume(grant.grant_id, grant.issued_at, grant.expires_at)
+        else:
+            _consume(self.ledger, grant)
         return grant

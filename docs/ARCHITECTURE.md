@@ -79,7 +79,7 @@ flowchart TD
     C -->|Yes| G["Check full definition and destination"]
     G --> H["Retrieve detached grant"]
     H --> I["Verify signature over local binding"]
-    I --> J["Commit unused ID in SQLite"]
+    I --> J["Commit unused ID in SQLite or PostgreSQL"]
     J --> K{"Pins and grant still current?"}
     K -->|Yes| F
     K -->|No| D
