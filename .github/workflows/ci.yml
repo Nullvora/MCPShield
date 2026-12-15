@@ -94,7 +94,8 @@ jobs:
           python tests/langgraph_demo.py
           LAB
   enterprise:
-    runs-on: ubuntu-24.04
+    # This probe needs unprivileged network namespaces. Migrate before April 2027.
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +112,8 @@ jobs:
       - name: Verify the recipient network boundary
         run: |
           if ! test -x /usr/bin/bwrap; then
-            sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+            sudo apt-get -o Dir::Etc::sourcelist=sources.list -o Dir::Etc::sourceparts=- update
             sudo apt-get install -y --no-install-recommends bubblewrap
           fi
-          "$RUNNER_TEMP/enterprise/bin/python" examples/identity/check_network.py
+          /usr/bin/python3 -m venv --without-pip "$RUNNER_TEMP/netprobe"
+          "$RUNNER_TEMP/netprobe/bin/python" examples/identity/check_network.py
