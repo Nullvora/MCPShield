@@ -93,3 +93,25 @@ jobs:
           python -I -m pytest -q tests/test_distributed.py
           python tests/langgraph_demo.py
           LAB
+  enterprise:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check installed Entra and Azure Monitor adapters
+        run: |
+          python -m venv "$RUNNER_TEMP/enterprise"
+          . "$RUNNER_TEMP/enterprise/bin/activate"
+          python -m pip install ".[entra]" pytest
+          python -m pip check
+          python -I -m pytest -q tests/test_enterprise.py
+      - name: Verify the recipient network boundary
+        run: |
+          if ! test -x /usr/bin/bwrap; then
+            sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          "$RUNNER_TEMP/enterprise/bin/python" examples/identity/check_network.py

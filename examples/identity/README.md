@@ -4,7 +4,7 @@ This disposable local exercise authenticates a synthetic user in a real Keycloak
 
 ## Reproduce on Linux x86_64
 
-Use Python 3.12, Java 21, OpenSSL 3, curl, and /usr/bin/bwrap with unprivileged user, PID, IPC and mount namespaces available. Use a disposable machine with no sensitive files under /usr or the Python installation. The script fails if the sandbox cannot start. Allow disk space for a fresh Keycloak extraction. Use the PR checkout and run from its root.
+Use Python 3.12, Java 21, OpenSSL 3, curl, and /usr/bin/bwrap with unprivileged user, PID, IPC, network and mount namespaces available. Use a disposable machine with no sensitive files under /usr or the Python installation. The script fails if the sandbox cannot start. Allow disk space for a fresh Keycloak extraction. Use the PR checkout and run from its root.
 
 ```sh
 set -eu
@@ -42,7 +42,7 @@ The runner verifies the archive SHA-256 against the [upstream release](https://g
 ## Operational limits
 
 - The test harness controls fixture signing, credentials and the SDK client. It prepares only fixed test vectors. An actual deployment needs an independent issuer, approval UI or equivalent authority, secure storage and a trusted host that never exposes its credentials to the model.
-- Bubblewrap separates filesystem views, PID, user and IPC namespaces, clears environment variables and drops capabilities. The network namespace is shared. No network egress isolation or protection from a compromised host is claimed. The writable event file is a test observation and can be altered by the recipient.
+- Bubblewrap separates filesystem views, PID, user and IPC namespaces, clears environment variables and drops capabilities. The SDK recipient now requires its own network namespace. The Cedar provider still shares host networking for loopback TLS. Run `python examples/identity/check_network.py` from the venv to verify the recipient boundary. The historical timing run predates this change. A compromised host or relay via an allowed channel remains outside this test. The writable event file is a test observation and can be altered by the recipient.
 - Keycloak runs in development mode on loopback. The lab sends requests over HTTPS. Do not expose its development listeners. Introspection uses two-second HTTPX operation timeouts and a 64 KiB response limit. There is no hard end-to-end identity deadline. Logout after the last check cannot retract a write. Only mapped tools require a current session.
 - The example demonstrates manual key replacement and restart. Stop all guards accepting the retired key before treating rotation as complete. Keep the ledger. No automatic key refresh, multi-host replay protection, production tenant assessment or independent review is implied.
 

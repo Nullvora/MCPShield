@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-def sandbox(venv, script, mounts):
+def sandbox(venv, script, mounts, *, provider=False):
     args = [
         "--die-with-parent",
         "--new-session",
@@ -31,6 +31,8 @@ def sandbox(venv, script, mounts):
         "--tmpfs",
         "/tmp",  # noqa: S108 - private tmpfs inside the child mount namespace
     ]
+    if not provider:
+        args.append("--unshare-net")
     base = Path(sys.base_prefix).resolve()
     if not base.is_relative_to("/usr"):
         args.extend(["--ro-bind", str(base), str(base)])

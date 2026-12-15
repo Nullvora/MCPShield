@@ -658,4 +658,8 @@ A hanging provider can stop progress. Enforce adapter deadlines. A listing chang
 
 ## Online identity and isolation
 
-Trust the configured HTTPS realm, CA, confidential client and host. The [Keycloak lab](../examples/identity/README.md) checks the authenticated session around grant retrieval. An unavailable identity provider denies the protected operation. Compromise of the host or authority, actions after the final check, unprotected aliases and shared network access remain separate risks. Restrict child filesystem and network privileges independently. The lab demonstrates namespace separation and restart-based issuer replacement on a single Linux machine.
+Trust the configured HTTPS realm, CA, confidential client and host. The [Keycloak lab](../examples/identity/README.md) checks the authenticated session around grant retrieval. An unavailable identity provider denies the protected operation. Compromise of the host or authority, actions after the final check, unprotected aliases and provider network access remain separate risks. Restrict child filesystem and network privileges independently. The lab demonstrates namespace separation and restart-based issuer replacement on a single Linux machine.
+
+## Delegated identity and security monitoring
+
+The [Entra adapter](../examples/enterprise/README.md) trusts the operator's key snapshot, delegated client, session claim, host clock and API registration. A stolen valid bearer token remains usable until expiry unless the host rejects it. A token authorizes no tool by itself. The identity lab's SDK recipient requires a separate network namespace. The provider retains host loopback access. File mounts, inherited descriptors, stdio relays and compromised hosts need separate controls. Azure Monitor export is an explicit downstream operation. Missing or duplicated telemetry must never authorize an invocation.
