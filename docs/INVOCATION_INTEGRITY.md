@@ -23,7 +23,7 @@ Do not store sensitive raw arguments in shared policy files; even digests can pe
 
 [Issue 37](https://github.com/Nullvora/MCPShield/issues/37) extends the static constraint from PR 41. A trusted application embeds StdioGuard with the authorization extra. The CLI and YAML alone cannot enable this feature. Do not fall back to the ordinary proxy if configuration fails.
 
-Provision the ledger once, outside the server account, on a persistent local filesystem with working SQLite locks and sync. Use a private directory and deny the child access to it and its journal files. Do not recreate it on restart.
+For SQLite, provision the ledger once, outside the server account, on a persistent local filesystem with working SQLite locks and sync. Use a private directory and deny the child access to it and its journal files. Do not recreate it on restart.
 
 ```python
 from pathlib import Path
@@ -63,7 +63,9 @@ Use a dedicated guard per authenticated session. Run the child through an indepe
 
 ### Consumption and failure
 
-Each verification opens the existing ledger read/write. BEGIN IMMEDIATE serializes writers before checking the clock and inserting a unique ID. A FULL synchronous commit precedes forwarding. Missing, corrupt or busy storage, missing approvals, exceptions, bad signatures and context mismatches withhold the call. The guard checks pin generation, configured freshness and time again after the consumption audit event. An invalidation or failed send may burn the grant. Reconcile ambiguous effects before authorizing a new action. Never retry automatically.
+For shared state across guards, pass a [PostgresLedger](../examples/distributed/README.md) in place of the path. The database checks time and commits the spent ID before dispatch. A failed lookup or storage error denies the call. Never mix backends for overlapping grants.
+
+With SQLite, each verification opens the existing ledger read/write. BEGIN IMMEDIATE serializes writers before checking the clock and inserting a unique ID. A FULL synchronous commit precedes forwarding. Missing, corrupt or busy storage, missing approvals, exceptions, bad signatures and context mismatches withhold the call. The guard checks pin generation, configured freshness and time again after the consumption audit event. An invalidation or failed send may burn the grant. Reconcile ambiguous effects before authorizing a new action. Never retry automatically.
 
 See the [challenge](AUTHORIZATION_CHALLENGE.md) for evidence and the [threat model](THREAT_MODEL.md#invocation-grants) for assumptions.
 

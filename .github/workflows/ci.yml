@@ -66,3 +66,30 @@ jobs:
         with: { python-version: "3.12" }
       - run: python -m pip install -e ".[dev]" "mcp>=1.23,<2"
       - run: pytest tests/test_live.py tests/test_observability.py
+  distributed:
+    runs-on: ubuntu-24.04
+    container: python:3.12-slim-trixie
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Install PostgreSQL from the Debian archive
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17 openssl
+          useradd --create-home labuser
+          mkdir /home/labuser/source
+          cp -R LICENSE NOTICE README.md pyproject.toml mcpshield tests examples /home/labuser/source/
+          chown -R labuser:labuser /home/labuser/source
+      - name: Exercise an installed package as an unprivileged user
+        run: |
+          runuser -u labuser -- /bin/sh -eu <<'LAB'
+          cd /home/labuser/source
+          export MCPSHIELD_PG_BIN=/usr/lib/postgresql/17/bin
+          /usr/local/bin/python -m venv /home/labuser/env
+          . /home/labuser/env/bin/activate
+          python -m pip install ".[postgres]" -r examples/distributed/requirements.txt
+          python -m pip check
+          python -I -m pytest -q tests/test_distributed.py
+          python tests/langgraph_demo.py
+          LAB

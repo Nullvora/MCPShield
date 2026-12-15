@@ -97,3 +97,7 @@ Complete tools/list first. Denials precede lookup. The guard reserializes protec
 ## Keycloak-backed session checks
 
 The [identity lab](../examples/identity/README.md) shows the trusted host passing KeycloakSession.authenticate() results to Authorization and wrapping TLSGrantLookup with KeycloakSession.protect(). Both steps are necessary. Only mapped tools receive the online checks. Pass an absolute child executable path. With authorization configured the child now starts with only explicitly supplied environment entries, excluding MCPSHIELD_AUDIT_KEY. Ordinary proxy mode retains its existing environment behaviour. Never pass identity secrets through child environment options.
+
+### Shared authorization ledger
+
+An embedded host can pass a [PostgreSQL ledger](../examples/distributed/README.md) to Authorization. Every guard accepting the same grants must use the same durable primary and ledger ID. The CLI does not configure database access. Keep the DSN, client keys and approval credentials outside the child environment and graph state.
