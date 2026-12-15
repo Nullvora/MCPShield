@@ -655,3 +655,7 @@ Trust the authenticated host, isolated approval service, key provisioning, opera
 The clock check rejects time earlier than the last successful consumption. It cannot detect every rollback or a restored disk snapshot. A copied or reset ledger splits replay state. Keep one ledger per trust domain, never delete spent rows during operation, monitor growth and stop authorization if storage integrity is uncertain. After loss, invalidate old keys and sessions before provisioning a replacement. No distributed coordination is implemented.
 
 A hanging provider can stop progress. Enforce adapter deadlines. A listing change after the final decision, blocked pipe or downstream retry can change the outcome. Only the observed call boundary is covered. See the [local challenge](AUTHORIZATION_CHALLENGE.md).
+
+## Online identity and isolation
+
+Trust the configured HTTPS realm, CA, confidential client and host. The [Keycloak lab](../examples/identity/README.md) checks the authenticated session around grant retrieval. An unavailable identity provider denies the protected operation. Compromise of the host or authority, actions after the final check, unprotected aliases and shared network access remain separate risks. Restrict child filesystem and network privileges independently. The lab demonstrates namespace separation and restart-based issuer replacement on a single Linux machine.

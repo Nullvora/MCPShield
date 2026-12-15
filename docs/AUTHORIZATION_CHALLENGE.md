@@ -60,3 +60,7 @@ Community goals are 100 GitHub stars, 20 independent testers and five external c
 ## Separate provider run
 
 The [Cedar wheel lab](../examples/cedar/README.md) adds 14 cases to the 35 above. It exercises a separate policy process, mutual TLS and an offline OpenSSL signer. [Internal evidence](../examples/cedar/internal-run.json) includes the tested revision, installed module hashes, versions and test names. The original timing table excludes the provider. A separate third-party reproduction is pending.
+
+## Live SDK and identity exercise
+
+The [Keycloak lab](../examples/identity/README.md) tests the real SDK stdio path with separate server and provider processes, logout and key replacement. Its round-trip samples include the online authorization costs. This optional Linux run is separate from the fast pytest suites.

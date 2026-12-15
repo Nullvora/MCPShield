@@ -1,0 +1,185 @@
+{
+  "dependencies": [
+    {
+      "name": "pyjwt",
+      "version": "2.15.1",
+      "vulns": []
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.5",
+      "vulns": []
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "vulns": []
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "vulns": []
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "vulns": []
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "vulns": []
+    },
+    {
+      "name": "cedarpy",
+      "version": "4.12.2",
+      "vulns": []
+    },
+    {
+      "name": "certifi",
+      "version": "2026.11.20",
+      "vulns": []
+    },
+    {
+      "name": "cffi",
+      "version": "2.1.1",
+      "vulns": []
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "vulns": []
+    },
+    {
+      "name": "cryptography",
+      "version": "51.0.1",
+      "vulns": []
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "vulns": []
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "vulns": []
+    },
+    {
+      "name": "httpx-sse",
+      "version": "0.4.3",
+      "vulns": []
+    },
+    {
+      "name": "httpx",
+      "version": "0.29.0",
+      "vulns": []
+    },
+    {
+      "name": "idna",
+      "version": "3.22",
+      "vulns": []
+    },
+    {
+      "name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "vulns": []
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "vulns": []
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "4.3.0",
+      "vulns": []
+    },
+    {
+      "name": "mcp",
+      "version": "1.30.0",
+      "vulns": []
+    },
+    {
+      "name": "mdurl",
+      "version": "0.1.2",
+      "vulns": []
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "vulns": []
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12",
+      "vulns": []
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.16.4",
+      "vulns": []
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.4",
+      "vulns": []
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.50.5",
+      "vulns": []
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "vulns": []
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.34",
+      "vulns": []
+    },
+    {
+      "name": "referencing",
+      "version": "0.37.0",
+      "vulns": []
+    },
+    {
+      "name": "rich",
+      "version": "15.0.0",
+      "vulns": []
+    },
+    {
+      "name": "rpds-py",
+      "version": "2026.9.1",
+      "vulns": []
+    },
+    {
+      "name": "sse-starlette",
+      "version": "4.0.0",
+      "vulns": []
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0",
+      "vulns": []
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "vulns": []
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "vulns": []
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.57.0",
+      "vulns": []
+    }
+  ],
+  "fixes": []
+}

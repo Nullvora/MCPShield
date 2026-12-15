@@ -712,7 +712,7 @@ class StdioGuard:
     def run(self) -> int:
         import os
 
-        env = dict(os.environ)
+        env = dict(os.environ) if self.authorization is None else {}
         if self.env:
             env.update(self.env)
         # The untrusted child must not receive the key used to authenticate its audit trail.
