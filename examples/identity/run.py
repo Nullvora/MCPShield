@@ -75,7 +75,7 @@ def provider(root, sdk, principal, session):
     (folder / "policy").write_text(
         f'permit(principal == User::"{principal}",action == Action::"send_report",resource == Server::"lab") when {{ context.session == {json.dumps(session)} && context.audience == "report-agent" }};'
     )
-    args = sandbox(sdk, HERE.parent / "cedar/provider.py", [("--ro-bind", folder, "/provider")])
+    args = sandbox(sdk, HERE.parent / "cedar/provider.py", [("--ro-bind", folder, "/provider")], provider=True)
     proc = subprocess.Popen(
         ["/usr/bin/bwrap", *args, "0", "/provider", "/provider/policy", "/provider/approval"],
         stdout=subprocess.PIPE,

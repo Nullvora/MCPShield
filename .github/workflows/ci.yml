@@ -93,3 +93,27 @@ jobs:
           python -I -m pytest -q tests/test_distributed.py
           python tests/langgraph_demo.py
           LAB
+  enterprise:
+    # This probe needs unprivileged network namespaces. Migrate before April 2027.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check installed Entra and Azure Monitor adapters
+        run: |
+          python -m venv "$RUNNER_TEMP/enterprise"
+          . "$RUNNER_TEMP/enterprise/bin/activate"
+          python -m pip install ".[entra]" pytest
+          python -m pip check
+          python -I -m pytest -q tests/test_enterprise.py
+      - name: Verify the recipient network boundary
+        run: |
+          if ! test -x /usr/bin/bwrap; then
+            sudo apt-get -o Dir::Etc::sourcelist=sources.list -o Dir::Etc::sourceparts=- update
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          /usr/bin/python3 -m venv --without-pip "$RUNNER_TEMP/netprobe"
+          "$RUNNER_TEMP/netprobe/bin/python" examples/identity/check_network.py

@@ -40,8 +40,10 @@ dependencies = [
 
 [project.optional-dependencies]
 authorization = ["cryptography>=43"]
+entra = ["cryptography>=43", "PyJWT[crypto]>=2.12,<3"]
 postgres = ["cryptography>=43", "psycopg[binary]>=3.2,<4"]
 dev = [
+    "PyJWT[crypto]>=2.12,<3",
     "cedarpy==4.12.2; sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'x86_64'",
     "cryptography>=43",
     "pytest>=8.0",
