@@ -645,3 +645,13 @@ Long-running autonomous agents can develop behavioral patterns through accumulat
 *MCPShield Threat Model is maintained by James Boamah at Nullvora. Contributions and peer review are welcome via GitHub Issues and Pull Requests.*
 
 *This document is part of MCPShield and is licensed under the Apache License 2.0.*
+
+## Invocation grants
+
+Assume a model can alter any client argument and a server can return a persuasive instruction to redirect a subsequent write. A protected write must independently match the trusted issuer's exact approved binding. A stolen grant cannot authorize a different binding under the configured key. An attacker able to submit the identical action inside the same authenticated session can race to spend it first. Single use limits forwarding attempts and cannot identify the intended caller within that session.
+
+Trust the authenticated host, isolated approval service, key provisioning, operator-reviewed lock, local clock, command-to-server mapping and persistent ledger. A server label does not authenticate an executable. An untrusted process sharing access to the guard's files, environment or memory can defeat these assumptions. Restrict OS privileges and keep service credentials outside inherited environment variables. Treat digests as sensitive because small input spaces permit guessing.
+
+The clock check rejects time earlier than the last successful consumption. It cannot detect every rollback or a restored disk snapshot. A copied or reset ledger splits replay state. Keep one ledger per trust domain, never delete spent rows during operation, monitor growth and stop authorization if storage integrity is uncertain. After loss, invalidate old keys and sessions before provisioning a replacement. No distributed coordination is implemented.
+
+A hanging provider can stop progress. Enforce adapter deadlines. A listing change after the final decision, blocked pipe or downstream retry can change the outcome. Only the observed call boundary is covered. See the [local challenge](AUTHORIZATION_CHALLENGE.md).

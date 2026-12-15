@@ -52,3 +52,7 @@ an OS sandbox, an antivirus product, or proof that an MCP server is safe.
 This review did not validate every bundled advisory or measure detection accuracy
 against a representative external corpus. Release claims must remain limited to
 reproducible tests and documented behavior.
+
+## Embedded invocation grants
+
+The [draft integration](INVOCATION_INTEGRITY.md) covers selected local stdio tools in a trusted Python host. No standalone CLI switch, bundled identity provider, approval UI, network service, distributed ledger or verification of human intent is included. The host must isolate the child and implement authenticated approval retrieval. Replay protection depends on retaining a single trusted local ledger. Metadata-bearing protected requests are unsupported. An allowed call may be ignored, repeated internally or redirected by the server. The tests observe guarded messages and cannot establish actual server effects or model reasoning.

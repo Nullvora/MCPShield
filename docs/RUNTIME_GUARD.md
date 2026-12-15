@@ -87,3 +87,9 @@ Lock-backed listings reject duplicate or malformed names and limit a listing gen
 ## Drift evidence
 
 See [Drift Intelligence](DRIFT_INTELLIGENCE.md) for baseline-relative hashes, privacy-preserving field deltas, per-observation evidence, verified cross-session export and explicit lock approval. Configure `tools.drift_evidence: fields` (default) or `hashes`. Raw tool definitions are not included in the new audit events.
+
+## Protected calls in embedded Python hosts
+
+Install the authorization extra and follow the [host and issuer contract](INVOCATION_INTEGRITY.md). Authorization requires enforce mode, strict required pins, a full reviewed lock and disabled argument capture. Protected requests accept exactly jsonrpc, id, method and params, with only name and arguments inside params. Extra metadata including _meta is rejected. Clients requiring it need a separate compatibility review. Each mapped destination must be a nonblank top-level string.
+
+Complete tools/list first. Denials precede lookup. The guard reserializes protected calls from parsed values before forwarding. A grant_consumed audit event records a committed spend. A tool_call allow decision indicates a forwarding attempt only. Denial reasons are generic in authorization mode to avoid leaking arguments. Do not put credentials in tool names, server names or process arguments.
