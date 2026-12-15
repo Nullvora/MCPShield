@@ -66,3 +66,7 @@ Use a dedicated guard per authenticated session. Run the child through an indepe
 Each verification opens the existing ledger read/write. BEGIN IMMEDIATE serializes writers before checking the clock and inserting a unique ID. A FULL synchronous commit precedes forwarding. Missing, corrupt or busy storage, missing approvals, exceptions, bad signatures and context mismatches withhold the call. The guard checks pin generation, configured freshness and time again after the consumption audit event. An invalidation or failed send may burn the grant. Reconcile ambiguous effects before authorizing a new action. Never retry automatically.
 
 See the [challenge](AUTHORIZATION_CHALLENGE.md) for evidence and the [threat model](THREAT_MODEL.md#invocation-grants) for assumptions.
+
+## Tested provider adapter
+
+The [Cedar integration](../examples/cedar/README.md) supplies a loopback TLSGrantLookup and a separate reference decision process. An offline OpenSSL fixture supplies the signed record. The provider cannot mint approvals. Identity authentication, service isolation and production key management remain host responsibilities.

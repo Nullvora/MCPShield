@@ -56,3 +56,7 @@ For a successful reproduction, share the commit, OS, Python and dependency versi
 For suspected vulnerabilities use [private reporting](../SECURITY.md) or security@nullvora.com. Include a minimal synthetic reproducer, expected and actual forwarding counts, impact and environment. Remove secrets, raw customer arguments, grants and real identifiers. Keep vulnerability details out of public issues.
 
 Community goals are 100 GitHub stars, 20 independent testers and five external contributors. No progress toward those goals is inferred from automated runs.
+
+## Separate provider run
+
+The [Cedar wheel lab](../examples/cedar/README.md) adds 14 cases to the 35 above. It exercises a separate policy process, mutual TLS and an offline OpenSSL signer. [Internal evidence](../examples/cedar/internal-run.json) includes the tested revision, installed module hashes, versions and test names. The original timing table excludes the provider. A separate third-party reproduction is pending.
