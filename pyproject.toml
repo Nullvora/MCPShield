@@ -41,6 +41,7 @@ dependencies = [
 [project.optional-dependencies]
 authorization = ["cryptography>=43"]
 dev = [
+    "cedarpy==4.12.2; sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'x86_64'",
     "cryptography>=43",
     "pytest>=8.0",
     "pytest-cov>=5.0",
