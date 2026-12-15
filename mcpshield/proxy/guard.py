@@ -166,11 +166,25 @@ class StdioGuard:
         assert self.proc and self.proc.stdin
         data = raw if raw is not None else (json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._in_lock:
+            stream = self.proc.stdin
+            if getattr(stream, "closed", False):
+                return
             try:
-                self.proc.stdin.write(data)
-                self.proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                pass
+                # Unbuffered pipes can accept only a prefix. Never resend that prefix.
+                remaining = memoryview(data)
+                while remaining:
+                    written = stream.write(remaining)
+                    if written is None or written <= 0:
+                        raise OSError("server pipe stopped accepting data")
+                    remaining = remaining[written:]
+                stream.flush()
+            except OSError:
+                # A partial frame cannot safely share a pipe with a subsequent request.
+                try:
+                    stream.close()
+                except (AttributeError, OSError):
+                    pass
+                self._log("guard_error", direction="server", error="server write failed")
 
     def _decode(self, raw: bytes) -> dict[str, Any]:
         if len(raw) > 4 * 1024 * 1024:

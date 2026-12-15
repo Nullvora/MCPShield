@@ -2,7 +2,25 @@
 
 Can a synthetic read change an approved write? Can four guards spend the same grant? Reproduce both decisions on a disposable local checkout. Only exercise the included fixtures. No real recipients, accounts, public services or third-party systems are in scope.
 
-## Run the kit
+## Quick check from a fresh terminal
+
+Use Git and Python 3.10–3.13. If your system uses python3, substitute it in the virtual environment command. Use a new directory to avoid changing an existing checkout.
+
+```sh
+git clone --depth 1 --branch security/invocation-grants-37 https://github.com/Nullvora/MCPShield.git
+cd MCPShield
+git rev-parse HEAD
+python -m venv .venv
+.venv/bin/python -m pip install ".[authorization]"
+.venv/bin/python tests/quick_check.py
+.venv/bin/python tests/quick_check.py --json
+```
+
+On Windows PowerShell use `py -3.12 -m venv .venv` with Python 3.12 installed and replace `.venv/bin/python` with `.venv\Scripts\python.exe`. No activation script or administrator access is needed.
+
+PASS requires the read and original write to reach the memory pipe. A changed recipient and wrong session must fail before the approved write. Both replay attempts must fail, including one from a new guard opening the same ledger. In the final race four threads submit a separate grant and exactly one must forward. Each run creates fresh keys and temporary storage. The JSON output contains platform and library versions, observed decisions and race counts. Keep the commit hash alongside it. This fast check uses synthetic identities. The larger tests below exercise process restarts and the live lab covers Keycloak.
+
+## Run the extended kit
 
 Use Python 3.10–3.13 in a clean environment. Record the commit before testing. On Windows use .venv\Scripts\activate instead of the POSIX activation line.
 
@@ -51,7 +69,7 @@ Median paired increase was 355.94 µs. Storage, scheduling and real provider lat
 
 ## Return evidence
 
-For a successful reproduction, share the commit, OS, Python and dependency versions, filesystem type, test counts, race outcome and benchmark output on [issue 37](https://github.com/Nullvora/MCPShield/issues/37). Contributions can include new synthetic regression cases, platform results or documentation fixes.
+For a successful reproduction, share the commit, OS, Python and dependency versions, filesystem type, test counts, race outcome and benchmark output on [draft PR 43](https://github.com/Nullvora/MCPShield/pull/43). Contributions can include new synthetic regression cases, platform results or documentation fixes.
 
 For suspected vulnerabilities use [private reporting](../SECURITY.md) or security@nullvora.com. Include a minimal synthetic reproducer, expected and actual forwarding counts, impact and environment. Remove secrets, raw customer arguments, grants and real identifiers. Keep vulnerability details out of public issues.
 

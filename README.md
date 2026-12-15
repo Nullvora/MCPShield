@@ -20,6 +20,23 @@ Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
 </div>
 
+## Try the authorization challenge (draft PR 43)
+
+Can a tool redirect a report after its recipient was approved? Run a synthetic read and write through the stdio guard, then race four callers for one signed grant. The quick check uses memory streams and a temporary SQLite ledger. It sends no mail and needs no account.
+
+From a clean Python 3.10–3.13 virtual environment with Git installed:
+
+```sh
+git clone --depth 1 --branch security/invocation-grants-37 https://github.com/Nullvora/MCPShield.git
+cd MCPShield
+python -m pip install ".[authorization]"
+python tests/quick_check.py
+```
+
+Expect the approved write to pass once. The changed recipient, wrong session and both replay attempts must be blocked. Exactly one of four concurrent callers should win a separate grant. A mismatch exits nonzero. The installation needs network access. The check runs offline.
+
+[Windows and Linux setup, results and reporting](docs/AUTHORIZATION_CHALLENGE.md) · [Real SDK and Keycloak lab](examples/identity/README.md) · [Candidate review notes](docs/AUTHORIZATION_CANDIDATE.md)
+
 ## Try MCPShield in five minutes
 
 Install the official public beta in a clean Python 3.10+ virtual environment:
