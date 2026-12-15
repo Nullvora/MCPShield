@@ -1,0 +1,11 @@
+# Only serve the public static site.
+*
+!index.html
+!404.html
+!favicon.svg
+!robots.txt
+!script.js
+!sitemap.xml
+!styles.css
+!assets/
+!assets/hero-bg.jpg
