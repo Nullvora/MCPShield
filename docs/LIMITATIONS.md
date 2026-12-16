@@ -56,3 +56,7 @@ reproducible tests and documented behavior.
 ## Embedded invocation grants
 
 The [draft integration](INVOCATION_INTEGRITY.md) covers selected local stdio tools in a trusted Python host. No standalone CLI switch, bundled identity provider, approval UI, network service or verification of human intent is included. The host must isolate the child and implement authenticated approval retrieval. Replay protection depends on retaining a single trusted ledger, either local SQLite or an external PostgreSQL primary. The [PostgreSQL lab](../examples/distributed/README.md) covers separate processes on one machine. Multi-host failover remains unverified. Metadata-bearing protected requests are unsupported. An allowed call may be ignored, repeated internally or redirected by the server. The tests observe guarded messages and cannot establish actual server effects or model reasoning.
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is a development proposal, not a released feature. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.
