@@ -34,6 +34,7 @@ from mcpshield.drift import evidence as drift_evidence
 from mcpshield.models import ServerInventory, Severity
 from mcpshield.pinning import classify_tool_change, tool_digest
 from mcpshield.proxy.authorization import Authorization, Grant
+from mcpshield.proxy.delegation import DelegatedAuthorization
 from mcpshield.proxy.policy import Policy, argument_digest
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
@@ -83,9 +84,9 @@ class StdioGuard:
                  lock: Optional[dict[str, Any]] = None, server_name: str = "server",
                  stdin: Optional[IO[bytes]] = None, stdout: Optional[IO[bytes]] = None, env: Optional[dict[str, str]] = None,
                  exporter: Any = None, capture_arguments: bool = False, *,
-                 authorization: Authorization | None = None):
+                 authorization: Authorization | DelegatedAuthorization | None = None):
         if authorization is not None:
-            if type(authorization) is not Authorization:
+            if type(authorization) not in (Authorization, DelegatedAuthorization):
                 raise ValueError("invalid authorization configuration")
             if not policy.enforce or not policy.require_pinned or policy.pinning_mode != "strict" or not lock:
                 raise ValueError("authorization requires enforcement and strict required pins")

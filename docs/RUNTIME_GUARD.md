@@ -101,3 +101,7 @@ The [identity lab](../examples/identity/README.md) shows the trusted host passin
 ### Shared authorization ledger
 
 An embedded host can pass a [PostgreSQL ledger](../examples/distributed/README.md) to Authorization. Every guard accepting the same grants must use the same durable primary and ledger ID. The CLI does not configure database access. Keep the DSN, client keys and approval credentials outside the child environment and graph state.
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is a development proposal, not a released feature. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.

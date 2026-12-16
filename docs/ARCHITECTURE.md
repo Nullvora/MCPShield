@@ -86,3 +86,7 @@ flowchart TD
 ```
 
 Every failed protected step withholds the call. No database lock spans a provider request or server write. See the [integration contract](INVOCATION_INTEGRITY.md).
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is a development proposal, not a released feature. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.

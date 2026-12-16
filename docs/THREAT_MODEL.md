@@ -663,3 +663,7 @@ Trust the configured HTTPS realm, CA, confidential client and host. The [Keycloa
 ## Delegated identity and security monitoring
 
 The [Entra adapter](../examples/enterprise/README.md) trusts the operator's key snapshot, delegated client, session claim, host clock and API registration. A stolen valid bearer token remains usable until expiry unless the host rejects it. A token authorizes no tool by itself. The identity lab's SDK recipient requires a separate network namespace. The provider retains host loopback access. File mounts, inherited descriptors, stdio relays and compromised hosts need separate controls. Azure Monitor export is an explicit downstream operation. Missing or duplicated telemetry must never authorize an invocation.
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is a development proposal, not a released feature. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.
