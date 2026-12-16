@@ -35,6 +35,7 @@ from mcpshield.models import ServerInventory, Severity
 from mcpshield.pinning import classify_tool_change, tool_digest
 from mcpshield.proxy.authorization import Authorization, Grant
 from mcpshield.proxy.delegation import DelegatedAuthorization
+from mcpshield.proxy.governance import DataGovernance
 from mcpshield.proxy.policy import Policy, argument_digest
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
@@ -84,7 +85,8 @@ class StdioGuard:
                  lock: Optional[dict[str, Any]] = None, server_name: str = "server",
                  stdin: Optional[IO[bytes]] = None, stdout: Optional[IO[bytes]] = None, env: Optional[dict[str, str]] = None,
                  exporter: Any = None, capture_arguments: bool = False, *,
-                 authorization: Authorization | DelegatedAuthorization | None = None):
+                 authorization: Authorization | DelegatedAuthorization | None = None,
+                 governance: DataGovernance | None = None):
         if authorization is not None:
             if type(authorization) not in (Authorization, DelegatedAuthorization):
                 raise ValueError("invalid authorization configuration")
@@ -97,6 +99,17 @@ class StdioGuard:
                 definition = pins.get(name, {}).get("definition")
                 if not isinstance(definition, dict) or definition.get("name") != name or tool_digest(definition) != pins[name].get("digest"):
                     raise ValueError("authorization requires complete reviewed pins")
+        if governance is not None:
+            if type(governance) is not DataGovernance or not policy.enforce or not policy.require_pinned or policy.pinning_mode != "strict" or not lock:
+                raise ValueError("data governance requires strict enforced pins")
+            if capture_arguments or policy.allow_sampling:
+                raise ValueError("data governance requires argument capture and sampling disabled")
+            governance.validate_pins(server_name, lock.get("servers", {}).get(server_name, {}).get("tools", {}))
+            if authorization is not None:
+                root = authorization.origin_session if isinstance(authorization, DelegatedAuthorization) else authorization.session
+                if governance.principal != authorization.principal or governance.root_session != root:
+                    raise ValueError("authorization and data governance contexts differ")
+        self.governance = governance
         self.authorization = authorization
         if policy.mode not in ("enforce", "monitor"):
             raise ValueError("policy mode must be enforce or monitor")
@@ -275,7 +288,7 @@ class StdioGuard:
                             self.pin_page_inflight = True
                     self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": generation}
             if method == "tools/call":
-                if self.authorization and params["name"] in self.authorization.destinations:
+                if self.governance or (self.authorization and params["name"] in self.authorization.destinations):
                     if set(msg) != {"jsonrpc", "id", "method", "params"} or set(params) != {"name", "arguments"}:
                         self.pending.pop(rid, None)
                         self._reject("client")
@@ -316,6 +329,18 @@ class StdioGuard:
                     and (not age or time.monotonic() - self.pin_checked_at[name] < age)
                     and grant.issued_at <= time.time() < grant.expires_at)
 
+    def _govern(self, name: str, *, commit: bool = False) -> str | None:
+        assert self.governance
+        try:
+            with self._pin_lock:
+                checked = self.pin_checked_at.get(name)
+                if (not self.pin_list_complete or name not in self.tool_defs or name in self.hidden_tools
+                        or self.policy.max_pin_age_seconds and (checked is None or time.monotonic() - checked >= self.policy.max_pin_age_seconds)):
+                    return "contract_pin_invalid"
+                return self.governance.decide(self.server_name, name, self.tool_defs[name], commit=commit)
+        except Exception:  # noqa: BLE001 - fail closed without exporting policy or data
+            return "contract_evaluation_failed"
+
     def _gate_call(self, rid: Any, params: dict[str, Any], modern: bool) -> bool:
         """Return True if the call was blocked (and answered)."""
         name = str(params.get("name", ""))
@@ -346,10 +371,18 @@ class StdioGuard:
         if r:
             reasons.append(r)
         ticket = None
+        if self.governance:
+            if reasons:
+                reasons = ["existing policy or pinning check denied invocation"]
+            else:
+                denied = self._govern(name)
+                if denied:
+                    reasons = [denied]
         if self.authorization:
             if reasons:
                 # Existing policy diagnostics may contain raw paths or host names.
-                reasons = ["existing policy or pinning check denied invocation"]
+                if not self.governance:
+                    reasons = ["existing policy or pinning check denied invocation"]
             elif name in self.authorization.destinations:
                 ticket = self._authorize(name, args)
                 if ticket is None:
@@ -361,14 +394,19 @@ class StdioGuard:
         self.calls[rid] = {"kind": "call", "tool": name, "start_ns": time.time_ns(), "decision": decision, "reasons": reasons,
                            "arguments": preview, "traceparent": parse_traceparent(meta.get("traceparent"))}
         if not reasons:
-            if ticket is None:
-                self._log("tool_call", tool=name, arguments=preview, decision="allow")
+            if ticket is not None:
+                self._log("grant_consumed", tool=name)
+                # Recheck after potentially slow audit I/O, immediately before dispatch.
+                if not self._still_current(name, ticket):
+                    reasons.append("authorization or pin expired or invalidated")
+            if not reasons and self.governance:
+                denied = self._govern(name, commit=True)
+                if denied:
+                    reasons.append(denied)
+            if not reasons:
+                if ticket is None:
+                    self._log("tool_call", tool=name, arguments=preview, decision="allow")
                 return False
-            self._log("grant_consumed", tool=name)
-            # Recheck after potentially slow audit I/O, immediately before dispatch.
-            if self._still_current(name, ticket):
-                return False
-            reasons.append("authorization or pin expired or invalidated")
             decision = self.calls[rid]["decision"] = "block"
         self._log("tool_call", tool=name, arguments=preview, decision=decision, reasons=reasons)
         if not self.authorization and not self.policy.enforce:
@@ -727,7 +765,7 @@ class StdioGuard:
     def run(self) -> int:
         import os
 
-        env = dict(os.environ) if self.authorization is None else {}
+        env = dict(os.environ) if self.authorization is None and self.governance is None else {}
         if self.env:
             env.update(self.env)
         # The untrusted child must not receive the key used to authenticate its audit trail.
