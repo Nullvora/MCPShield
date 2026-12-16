@@ -24,9 +24,26 @@ def resource(path, secret):
         def reply(self, code):
             self.send_response(code)
             self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
             self.end_headers()
+            self.wfile.flush()
+            self.close_connection = True
 
         def do_POST(self):
+            # Drain only a bounded request body before closing, including on 401.
+            # Closing with unread bytes can reset the connection on some platforms.
+            # Do not parse or act on the body until after credential validation.
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 4096 or self.headers.get("Transfer-Encoding"):
+                    raise ValueError("invalid body length")
+                self.connection.settimeout(3)
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise ValueError("incomplete body")
+            except (ValueError, OSError):
+                self.reply(400)
+                return
             supplied = self.headers.get("Authorization", "")
             if not hmac.compare_digest(supplied.encode(), ("Bearer " + secret).encode()):
                 self.reply(401)
@@ -35,10 +52,7 @@ def resource(path, secret):
                 self.reply(404)
                 return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 4096:
-                    raise ValueError("invalid body length")
-                args = json.loads(self.rfile.read(length))
+                args = json.loads(raw)
                 if (type(args) is not dict or set(args) != {"to", "amount_cents", "operation_id", "currency"}
                         or args["to"] != "supplier@example.invalid" or args["currency"] != "USD"
                         or type(args["amount_cents"]) is not int or not 0 < args["amount_cents"] <= 2**53-1

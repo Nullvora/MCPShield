@@ -31,6 +31,8 @@ def test_guard_and_authenticated_resource(tmp_path):
     with module.resource(effect_path, secret) as url, httpx.Client(trust_env=False, timeout=3) as client:
         assert client.post(url, json=ARGS).status_code == 401
         assert client.post(url, json=ARGS, headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert client.post(url, content=b"not json").status_code == 401
+        assert client.post(url, content=b"not json", headers={"Authorization": f"Bearer {secret}"}).status_code == 400
 
         def execute(chain, args=ARGS):
             g = guard(auth_for(ledger, key, chain), reviewed=TOOL, live=TOOL)
