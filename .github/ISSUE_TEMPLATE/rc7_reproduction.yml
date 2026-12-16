@@ -1,0 +1,61 @@
+name: MCPShield rc7 test result
+description: Report a synthetic test, unexpected result or setup problem with 1.1.1rc7.
+title: "[rc7 test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public report.** Only share sanitized observations from the [offline check](https://github.com/Nullvora/MCPShield/blob/main/docs/AUTHORIZATION_CHALLENGE.md) or [delegation lab](https://github.com/Nullvora/MCPShield/blob/main/docs/DELEGATION_TESTER_HANDOFF.md).
+        Leave out logs, credentials, paths, personal details and private configurations. Use [private security reporting](https://github.com/Nullvora/MCPShield/blob/main/SECURITY.md) for possible vulnerabilities.
+  - type: dropdown
+    id: exercise
+    attributes:
+      label: Which exercise did you try?
+      options:
+        - Offline authorization and replay check
+        - LangGraph delegation and resource lab
+        - Extended invocation tests
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome
+      options:
+        - Completed with expected results
+        - Completed with different results
+        - Blocked during setup or execution
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Package version, OS, Python version and installation source
+      placeholder: "1.1.1rc7 / Linux / Python 3.12 / PyPI wheel / v1.1.1rc7 test fixtures"
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What did you observe?
+      description: |
+        For the quick check, give the pass flag, blocked calls and race count.
+        For LangGraph, give the effect count, blocked calls and audit result.
+        For setup issues, give the first failing step and a short redacted error.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: What would make this easier to use?
+      description: Optional. Include time to first result and one change that would help.
+  - type: dropdown
+    id: provenance
+    attributes:
+      label: Who performed this test?
+      options:
+        - Independent tester, first report
+        - Independent tester, repeat report
+        - Project maintainer or automated check
+    validations:
+      required: true
