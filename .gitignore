@@ -23,3 +23,6 @@ audit/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local Workers state
+.wrangler/

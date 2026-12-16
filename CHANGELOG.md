@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1rc7 — 2026-12-16 (experimental prerelease)
+
+- Add optional detached Ed25519 signatures over exact reviewed lock bytes. Signed proxy startup verifies the same parsed snapshot before launching the server.
+- Add opt-in invocation-bound signed grants with authenticated host context, definition and full-argument binding, expiry and durable single-use consumption.
+- Add an optional PostgreSQL TLS ledger and a distributed LangGraph reproduction, and Entra identity, restricted network and Sentinel projection labs.
+- Add signed delegated chains with root/session/actor binding, ancestor revocation and shared budgets; fail closed on uncertain consumption.
+- Exercise a signed reviewed lock, real MCP stdio subprocess, authenticated loopback resource, synthetic payment idempotency and HMAC audit evidence in the integrated LangGraph lab.
+- Preserve strict reviewed pins and the trust boundaries: external issuer/key custody, OS restrictions, resource credentials, transactional resource enforcement, recovery and independent assessment remain explicit operator responsibilities. The preview is not production-stable.
+- Test the exact source candidate in CI; build and checksum the wheel and source distribution. PyPI publication remains separately gated. See [independent tester handoff](docs/DELEGATION_TESTER_HANDOFF.md).
+
 ## 1.1.1rc6 — 2026-12-13 (candidate)
 
 - Require complete, bounded cursor chains for lock-backed tool inspection; reject stale or ambiguous sequences. Pinned calls before terminal pagination are no longer permitted.

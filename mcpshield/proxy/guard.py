@@ -33,7 +33,9 @@ from mcpshield.checks.tool_checks import check_tool
 from mcpshield.drift import evidence as drift_evidence
 from mcpshield.models import ServerInventory, Severity
 from mcpshield.pinning import classify_tool_change, tool_digest
-from mcpshield.proxy.policy import Policy
+from mcpshield.proxy.authorization import Authorization, Grant
+from mcpshield.proxy.delegation import DelegatedAuthorization
+from mcpshield.proxy.policy import Policy, argument_digest
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
 BLOCK_PREFIX = "⛔ Blocked by MCPShield policy"
@@ -81,7 +83,21 @@ class StdioGuard:
     def __init__(self, command: str, args: list[str], policy: Policy, audit: Optional[AuditLog] = None,
                  lock: Optional[dict[str, Any]] = None, server_name: str = "server",
                  stdin: Optional[IO[bytes]] = None, stdout: Optional[IO[bytes]] = None, env: Optional[dict[str, str]] = None,
-                 exporter: Any = None, capture_arguments: bool = False):
+                 exporter: Any = None, capture_arguments: bool = False, *,
+                 authorization: Authorization | DelegatedAuthorization | None = None):
+        if authorization is not None:
+            if type(authorization) not in (Authorization, DelegatedAuthorization):
+                raise ValueError("invalid authorization configuration")
+            if not policy.enforce or not policy.require_pinned or policy.pinning_mode != "strict" or not lock:
+                raise ValueError("authorization requires enforcement and strict required pins")
+            if capture_arguments or not server_name.strip():
+                raise ValueError("authorization requires a named server and argument capture disabled")
+            pins = lock.get("servers", {}).get(server_name, {}).get("tools", {})
+            for name in authorization.destinations:
+                definition = pins.get(name, {}).get("definition")
+                if not isinstance(definition, dict) or definition.get("name") != name or tool_digest(definition) != pins[name].get("digest"):
+                    raise ValueError("authorization requires complete reviewed pins")
+        self.authorization = authorization
         if policy.mode not in ("enforce", "monitor"):
             raise ValueError("policy mode must be enforce or monitor")
         if policy.drift_evidence not in ("fields", "hashes"):
@@ -151,11 +167,25 @@ class StdioGuard:
         assert self.proc and self.proc.stdin
         data = raw if raw is not None else (json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self._in_lock:
+            stream = self.proc.stdin
+            if getattr(stream, "closed", False):
+                return
             try:
-                self.proc.stdin.write(data)
-                self.proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                pass
+                # Unbuffered pipes can accept only a prefix. Never resend that prefix.
+                remaining = memoryview(data)
+                while remaining:
+                    written = stream.write(remaining)
+                    if written is None or written <= 0:
+                        raise OSError("server pipe stopped accepting data")
+                    remaining = remaining[written:]
+                stream.flush()
+            except OSError:
+                # A partial frame cannot safely share a pipe with a subsequent request.
+                try:
+                    stream.close()
+                except (AttributeError, OSError):
+                    pass
+                self._log("guard_error", direction="server", error="server write failed")
 
     def _decode(self, raw: bytes) -> dict[str, Any]:
         if len(raw) > 4 * 1024 * 1024:
@@ -245,9 +275,46 @@ class StdioGuard:
                             self.pin_page_inflight = True
                     self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": generation}
             if method == "tools/call":
+                if self.authorization and params["name"] in self.authorization.destinations:
+                    if set(msg) != {"jsonrpc", "id", "method", "params"} or set(params) != {"name", "arguments"}:
+                        self.pending.pop(rid, None)
+                        self._reject("client")
+                        return
+                    # Send the exact parsed values inspected here, including normalized numbers.
+                    try:
+                        raw = (json.dumps(msg, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+                    except (ValueError, RecursionError):
+                        self.pending.pop(rid, None)
+                        self._reject("client")
+                        return
                 if self._gate_call(rid, params, modern="_meta" in params and "io.modelcontextprotocol/protocolVersion" in (params.get("_meta") or {})):
                     return
         self._to_server(raw=raw)
+        if method == "tools/call" and self.authorization and params["name"] in self.authorization.destinations:
+            self._log("tool_call", tool=params["name"], arguments="[not captured]", decision="allow")
+
+    def _authorize(self, name: str, args: dict[str, Any]) -> tuple[int, Grant] | None:
+        assert self.authorization and self.lock
+        try:
+            with self._pin_lock:
+                generation = self.pin_generation
+                live = self.tool_defs[name]
+                reviewed = self.lock["servers"][self.server_name]["tools"][name]["definition"]
+                if not self.pin_list_complete or argument_digest(live) != argument_digest(reviewed):
+                    return None
+            # Allow the server pump to invalidate this generation during lookup or DB contention.
+            grant = self.authorization.consume(self.server_name, name, reviewed, args)
+            return generation, grant
+        except Exception:  # noqa: BLE001 - provider errors may contain secrets
+            return None
+
+    def _still_current(self, name: str, ticket: tuple[int, Grant]) -> bool:
+        generation, grant = ticket
+        with self._pin_lock:
+            age = self.policy.max_pin_age_seconds
+            return (generation == self.pin_generation and self.pin_list_complete
+                    and (not age or time.monotonic() - self.pin_checked_at[name] < age)
+                    and grant.issued_at <= time.time() < grant.expires_at)
 
     def _gate_call(self, rid: Any, params: dict[str, Any], modern: bool) -> bool:
         """Return True if the call was blocked (and answered)."""
@@ -278,6 +345,15 @@ class StdioGuard:
         r = self.policy.rate_limited(name)
         if r:
             reasons.append(r)
+        ticket = None
+        if self.authorization:
+            if reasons:
+                # Existing policy diagnostics may contain raw paths or host names.
+                reasons = ["existing policy or pinning check denied invocation"]
+            elif name in self.authorization.destinations:
+                ticket = self._authorize(name, args)
+                if ticket is None:
+                    reasons = ["invocation authorization denied"]
         safe_args, _ = redact_secrets(args)
         preview = json.dumps(safe_args, ensure_ascii=False)[:2000] if self.capture_arguments else "[not captured]"
         decision = "allow" if not reasons else ("block" if self.policy.enforce else "flag")
@@ -285,10 +361,17 @@ class StdioGuard:
         self.calls[rid] = {"kind": "call", "tool": name, "start_ns": time.time_ns(), "decision": decision, "reasons": reasons,
                            "arguments": preview, "traceparent": parse_traceparent(meta.get("traceparent"))}
         if not reasons:
-            self._log("tool_call", tool=name, arguments=preview, decision="allow")
-            return False
+            if ticket is None:
+                self._log("tool_call", tool=name, arguments=preview, decision="allow")
+                return False
+            self._log("grant_consumed", tool=name)
+            # Recheck after potentially slow audit I/O, immediately before dispatch.
+            if self._still_current(name, ticket):
+                return False
+            reasons.append("authorization or pin expired or invalidated")
+            decision = self.calls[rid]["decision"] = "block"
         self._log("tool_call", tool=name, arguments=preview, decision=decision, reasons=reasons)
-        if not self.policy.enforce:
+        if not self.authorization and not self.policy.enforce:
             return False
         self._finish_call(rid, is_error=True, error_text="blocked by policy")
         self.stats["blocked"] += 1
@@ -644,7 +727,7 @@ class StdioGuard:
     def run(self) -> int:
         import os
 
-        env = dict(os.environ)
+        env = dict(os.environ) if self.authorization is None else {}
         if self.env:
             env.update(self.env)
         # The untrusted child must not receive the key used to authenticate its audit trail.

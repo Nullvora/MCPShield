@@ -26,15 +26,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc6"'
+          python -c 'from mcpshield import __version__; assert __version__ == "1.1.1rc7"'
           python -m venv "$RUNNER_TEMP/mcpshield-smoke"
-          "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip install dist/*.whl
+          wheel="$GITHUB_WORKSPACE/dist/nullvora_mcpshield-1.1.1rc7-py3-none-any.whl"
+          test -f "$wheel"
+          "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip install "$wheel[authorization,postgres,entra,provenance]"
+          "$RUNNER_TEMP/mcpshield-smoke/bin/python" -m pip check
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc6'
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" --version | grep -F '1.1.1rc7'
           "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" review-lock --help
+          "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" sign-lock --help
+          "$RUNNER_TEMP/mcpshield-smoke/bin/python" -c 'from mcpshield.proxy.delegation import DelegatedAuthorization; from mcpshield.provenance import verify_signed_lock; from mcpshield.proxy.postgres import PostgresLedger'
           "$RUNNER_TEMP/mcpshield-smoke/bin/mcpshield" scan "$GITHUB_WORKSPACE/tests/fixtures/vulnerable_config.json" --fail-on none
           cd "$GITHUB_WORKSPACE/dist"
-          sha256sum *.whl *.tar.gz > SHA256SUMS
+          sha256sum nullvora_mcpshield-1.1.1rc7-py3-none-any.whl nullvora_mcpshield-1.1.1rc7.tar.gz > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with: { name: validated-release, path: dist/ }
   github-release:
@@ -52,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v1.1.1rc6
+          tag=v1.1.1rc7
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; refusing to replace it."
             exit 1
@@ -62,6 +67,6 @@ jobs:
             exit 1
           fi
           (cd dist && sha256sum --check SHA256SUMS)
-          gh release create "$tag" dist/*.whl dist/*.tar.gz dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc6 — source beta" \
-            --notes "Complete bounded lock-backed tool listings, directional risk triage and offline lock review with explicit text opt-in. Existing strict pinning remains default; no automatic approval or behavior attestation. Clients must complete pagination before pinned calls. Validated by CI and isolated wheel smoke test. PyPI/GHCR availability is not implied."
+          gh release create "$tag" dist/nullvora_mcpshield-1.1.1rc7-py3-none-any.whl dist/nullvora_mcpshield-1.1.1rc7.tar.gz dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease --title "MCPShield 1.1.1rc7 — delegated authorization preview" \
+            --notes "Experimental opt-in reviewed-lock signatures, invocation-bound single-use grants, PostgreSQL TLS coordination, delegated revocation and shared budgets, and Entra/Sentinel integration labs. Reproduce signed-lock and live LangGraph/stdio/resource tests from the tagged source; see docs/DELEGATION_TESTER_HANDOFF.md and CHANGELOG.md. Validated by CI and isolated wheel smoke test. Independent review and production issuer/provider validation remain outstanding. The guard is not a universal sandbox or guarantee of downstream exactly-once effects. PyPI/GHCR availability is not implied."

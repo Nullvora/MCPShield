@@ -87,3 +87,21 @@ Lock-backed listings reject duplicate or malformed names and limit a listing gen
 ## Drift evidence
 
 See [Drift Intelligence](DRIFT_INTELLIGENCE.md) for baseline-relative hashes, privacy-preserving field deltas, per-observation evidence, verified cross-session export and explicit lock approval. Configure `tools.drift_evidence: fields` (default) or `hashes`. Raw tool definitions are not included in the new audit events.
+
+## Protected calls in embedded Python hosts
+
+Install the authorization extra and follow the [host and issuer contract](INVOCATION_INTEGRITY.md). Authorization requires enforce mode, strict required pins, a full reviewed lock and disabled argument capture. Protected requests accept exactly jsonrpc, id, method and params, with only name and arguments inside params. Extra metadata including _meta is rejected. Clients requiring it need a separate compatibility review. Each mapped destination must be a nonblank top-level string.
+
+Complete tools/list first. Denials precede lookup. The guard reserializes protected calls from parsed values before forwarding. A grant_consumed audit event records a committed spend. A tool_call allow decision indicates a forwarding attempt only. Denial reasons are generic in authorization mode to avoid leaking arguments. Do not put credentials in tool names, server names or process arguments.
+
+## Keycloak-backed session checks
+
+The [identity lab](../examples/identity/README.md) shows the trusted host passing KeycloakSession.authenticate() results to Authorization and wrapping TLSGrantLookup with KeycloakSession.protect(). Both steps are necessary. Only mapped tools receive the online checks. Pass an absolute child executable path. With authorization configured the child now starts with only explicitly supplied environment entries, excluding MCPSHIELD_AUDIT_KEY. Ordinary proxy mode retains its existing environment behaviour. Never pass identity secrets through child environment options.
+
+### Shared authorization ledger
+
+An embedded host can pass a [PostgreSQL ledger](../examples/distributed/README.md) to Authorization. Every guard accepting the same grants must use the same durable primary and ledger ID. The CLI does not configure database access. Keep the DSN, client keys and approval credentials outside the child environment and graph state.
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is an experimental embedded-host feature in the rc7 source prerelease candidate, not a production-stable control. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.

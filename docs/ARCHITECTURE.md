@@ -65,3 +65,28 @@ The supplied tests include benign and poisoned fixtures. A representative,
 versioned external accuracy benchmark has not been reproduced in this review.
 Earlier numeric false-positive claims are withdrawn pending published inputs,
 versions and results. See the feedback plan and roadmap for that work.
+
+## Optional invocation authorization
+
+The Python host supplies an authenticated context and a lookup adapter. The guard keeps the MCP data stream separate from that interface. The issuer holds the signing key. Only the verifier and its durable ledger belong on the enforcement path.
+
+```mermaid
+flowchart TD
+    A["Parsed tools/call"] --> B{"Policy and pins pass?"}
+    B -->|No| D["Withhold"]
+    B -->|Yes| C{"Protected tool?"}
+    C -->|No| F["Attempt stdio write"]
+    C -->|Yes| G["Check full definition and destination"]
+    G --> H["Retrieve detached grant"]
+    H --> I["Verify signature over local binding"]
+    I --> J["Commit unused ID in SQLite or PostgreSQL"]
+    J --> K{"Pins and grant still current?"}
+    K -->|Yes| F
+    K -->|No| D
+```
+
+Every failed protected step withholds the call. No database lock spans a provider request or server write. See the [integration contract](INVOCATION_INTEGRITY.md).
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is an experimental embedded-host feature in the rc7 source prerelease candidate, not a production-stable control. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.

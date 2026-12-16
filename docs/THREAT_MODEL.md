@@ -645,3 +645,25 @@ Long-running autonomous agents can develop behavioral patterns through accumulat
 *MCPShield Threat Model is maintained by James Boamah at Nullvora. Contributions and peer review are welcome via GitHub Issues and Pull Requests.*
 
 *This document is part of MCPShield and is licensed under the Apache License 2.0.*
+
+## Invocation grants
+
+Assume a model can alter any client argument and a server can return a persuasive instruction to redirect a subsequent write. A protected write must independently match the trusted issuer's exact approved binding. A stolen grant cannot authorize a different binding under the configured key. An attacker able to submit the identical action inside the same authenticated session can race to spend it first. Single use limits forwarding attempts and cannot identify the intended caller within that session.
+
+Trust the authenticated host, isolated approval service, key provisioning, operator-reviewed lock, local clock, command-to-server mapping and persistent ledger. A server label does not authenticate an executable. An untrusted process sharing access to the guard's files, environment or memory can defeat these assumptions. Restrict OS privileges and keep service credentials outside inherited environment variables. Treat digests as sensitive because small input spaces permit guessing.
+
+The clock check rejects time earlier than the last successful consumption. It cannot detect every rollback or a restored disk snapshot. A copied or reset ledger splits replay state. Keep one ledger per trust domain, never delete spent rows during operation, monitor growth and stop authorization if storage integrity is uncertain. After loss, invalidate old keys and sessions before provisioning a replacement. SQLite coordinates only local writers. The optional [PostgreSQL ledger](../examples/distributed/README.md) requires one authoritative writable primary, a pinned ledger UUID, trustworthy database time, durable commits and authenticated TLS. A stale promoted replica or writable clone can accept previously spent IDs even with a matching UUID. Fence writers and stop protected calls during uncertain recovery. The guard role can consume IDs and cause denial of service. It must never own the schema or be available to the child.
+
+A hanging provider can stop progress. Enforce adapter deadlines. A listing change after the final decision, blocked pipe or downstream retry can change the outcome. Only the observed call boundary is covered. See the [local challenge](AUTHORIZATION_CHALLENGE.md).
+
+## Online identity and isolation
+
+Trust the configured HTTPS realm, CA, confidential client and host. The [Keycloak lab](../examples/identity/README.md) checks the authenticated session around grant retrieval. An unavailable identity provider denies the protected operation. Compromise of the host or authority, actions after the final check, unprotected aliases and provider network access remain separate risks. Restrict child filesystem and network privileges independently. The lab demonstrates namespace separation and restart-based issuer replacement on a single Linux machine.
+
+## Delegated identity and security monitoring
+
+The [Entra adapter](../examples/enterprise/README.md) trusts the operator's key snapshot, delegated client, session claim, host clock and API registration. A stolen valid bearer token remains usable until expiry unless the host rejects it. A token authorizes no tool by itself. The identity lab's SDK recipient requires a separate network namespace. The provider retains host loopback access. File mounts, inherited descriptors, stdio relays and compromised hosts need separate controls. Azure Monitor export is an explicit downstream operation. Missing or duplicated telemetry must never authorize an invocation.
+
+## Experimental delegated authorization
+
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is an experimental embedded-host feature in the rc7 source prerelease candidate, not a production-stable control. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.
