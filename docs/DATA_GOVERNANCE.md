@@ -1,58 +1,73 @@
-# Experimental data-domain contracts (research candidate)
+# Experimental data-domain enforcement
 
-This opt-in embedded Python integration is a narrowly scoped security experiment, not a release or a general information-flow system. It addresses a research problem distinct from invocation authorization: a legitimate agent can have permission to read multiple datasets and write a report, yet their combination may be forbidden at the report destination.
+This research branch tests a simple question. An agent can read HR data and publish marketing reports. Can a new agent or a restarted guard publish a summary after the first agent reads HR data? The trusted host tracks possible exposure even when a report is paraphrased or a tool fails. This work is separate from the rc7 release.
 
-## Contract and enforcement
+## Reproduce the boundary
 
-A trusted host supplies a version-1 JSON-compatible contract. Each exact (server, tool) entry binds a SHA-256 digest of its complete reviewed tool definition (use `argument_digest`, not the abbreviated pin hash), potential input data domains (`reads`), allowed previously exposed domains (`accepts`) and optional forbidden combinations of two or more domains. These are operator-reviewed fixed tool endpoints, not assertions from tool annotations, agent requests or a model. Unknown tools, changed/incomplete pins, malformed contracts, and denied combinations/domains fail closed for guarded tool calls. No scoring can override a deny.
+Use an isolated source checkout of this branch with Python 3.12. All fixtures use synthetic inputs. The exchange tests use loopback HTTPS and short-lived lab keys. No cloud account, model or real data is needed.
 
-Use an independently reviewed lock and strict enforced pins. The host constructs one `DataGovernance` instance per authenticated root run and shares that same instance across all participating guards; if invocation authorization is configured, the principal and originating session must match. A contract with multiple fixed source/sink endpoints can specify different policies for each. No wildcard destinations, implicit classification, dynamic redaction or declassification are provided. If a tool accepts a configurable destination, a trusted host must bind that destination using its existing exact argument or invocation-grant policy; an endpoint rule alone does not establish where the server actually writes.
+```sh
+git rev-parse HEAD
+python -m pip install -e ".[dev,workload]"
+python -m pytest -q tests/test_data_governance.py tests/test_runstate.py tests/test_workload.py tests/test_containment_lab.py
+python tests/governance_stdio_demo.py
+python tests/containment_lab.py
+```
 
-Example shape (replace the digest with the digest of the actual reviewed full definition):
+| Experiment | Expected observation | Evidence boundary |
+| --- | --- | --- |
+| Two live stdio children | One marketing-only public write, one internal write, no combined public write, verified audit chain and zero raw HR canary matches | Temporary destination journal and selected canary only |
+| Restart and containment | After the HR child exits, a fresh public sink is denied. A second fresh sink stays quarantined until an operator resumes the run. Only one internal write reaches the journal. | Separate child processes on one host |
+| Concurrency and revocation | Two processes preserve both exposures. A revoked run cannot resume. A grant lookup racing revocation cannot dispatch. | Local SQLite serialization |
+| Workload exchange | Real loopback HTTPS, verified client certificate, signed exchanged token, one guarded dispatch and denied replay | Synthetic issuer, in-memory dispatch target |
+| Draft withdrawal | A revoked run permits separately approved withdrawal of one unsent draft. A retry returns the previous outcome. Sent work requires human review. | Disposable test database only |
+
+For a reproduction report, record the commit, operating system, Python version, test totals, first failing test and observed effect counts. Share only sanitized results. Exclude tokens, arguments, identities, ledgers and private keys. Independent reproduction remains open. Report security-sensitive findings through [SECURITY.md](../SECURITY.md).
+
+## Policy and grant configuration
+
+The trusted host supplies a version-1 contract and an independently reviewed lock. Each exact server and tool name maps to a full definition digest computed with `argument_digest`. The `reads` list identifies domains a response may expose. The `accepts` list limits which earlier exposures may reach this tool. A forbidden combination restricts an otherwise allowed set. Domains come from the host. A model cannot relabel data.
 
 ```json
 {
   "version": 1,
   "domains": ["hr", "marketing", "directory"],
-  "tools": [
-    {
-      "server": "public",
-      "tool": "write_report",
-      "definition_sha256": "sha256:REPLACE_WITH_COMPLETE_DEFINITION_DIGEST",
-      "reads": [],
-      "accepts": ["marketing", "directory"],
-      "forbidden_combinations": [["marketing", "directory"]]
-    }
-  ]
+  "tools": [{
+    "server": "public",
+    "tool": "write_report",
+    "definition_sha256": "sha256:REPLACE_WITH_FULL_REVIEWED_DEFINITION_DIGEST",
+    "reads": [],
+    "accepts": ["marketing", "directory"],
+    "forbidden_combinations": [["marketing", "directory"]],
+    "requires_grant": true
+  }]
 }
 ```
 
-A `reads` entry describes a domain the tool may expose in its response. A successful dispatch decision records that potential exposure *before* sending the call, even if the server later fails or does not return data. The state is monotonic until the trusted host retires the entire run; there is no reset or model-controlled declassification. Each tool is conservatively treated as a possible outbound transfer, so it must accept all previous exposure. The final check and exposure reservation are serialized in the shared in-process object. Existing authorization and pins still apply; contract denial before authorization does not consume a grant. A decision invalidated during a later authorization lookup may burn a grant but does not intentionally forward the denied call. This is not a transactional resource-side commitment.
+Use `requires_grant` for tools requiring exact invocation approval. It defaults to false. Setting it to true requires a matching authorization destination at guard setup and dispatch. Existing configured grant requirements still apply. Use fixed endpoints or bind every variable destination and argument through trusted invocation policy. The host must establish how a tool interprets its arguments.
 
-## Reproduce locally
+Each guard requires enforced strict pins, disabled sampling and disabled argument capture. Unknown tool calls, changed definitions, unauthorized combinations and untrusted call metadata fail closed. Before consumption, a denial preserves the grant. A race detected after consumption can burn it. The final check reserves potential exposure before dispatch. A failed call keeps its exposure. Each tool must accept all previously exposed domains, which may block some legitimate work. Revocation cannot recall a call already dispatched. The resource needs its own authorization and idempotency checks.
 
-From the source checkout in an isolated Python environment:
+## Signed run lifecycle
 
-```sh
-python -m pip install -e ".[dev]"
-python -m pytest -q tests/test_data_governance.py
-python tests/governance_stdio_demo.py
-```
+1. Select a trusted principal, root session, originating agent and fresh random 128-bit ledger ID. Create a `RunBinding` with the complete contract digest, issue and expiry times, optional workload profile and optional `quarantine_on_violation=True`. Sign `binding.signing_bytes()` with a separately controlled Ed25519 issuer.
+2. Pin the issuer public key. Construct `RunLedger` with the verified binding, signature, a unique private absolute path and a random 32-byte MAC key protected outside the database. Provision once under trusted administration. Never create a replacement file or switch to transient mode for a continuing run.
+3. Give each participating guard a `DataGovernance` with the same principal, root session and authenticated ledger. Bind delegated certificates using `request_for(..., run_digest=binding.digest)` and the identical digest in `DelegatedAuthorization`. See [the executable fixture](../tests/test_runstate.py). Without a ledger, share one in-memory instance across guards and retire the run on exit.
+4. SQLite serializes reservations on one host. The authenticated row retains exposure, status, revision and last committed time. Unavailable, malformed, expired and locked state prevents dispatch. Time before the last committed timestamp is denied. With automatic quarantine enabled, a domain or composition violation also persists a hold in that transaction. Other denials do not trigger an automatic hold.
+5. A trusted operator reads `snapshot()` and calls `control("quarantined" | "active" | "revoked", expected_revision=...)` with one chosen status. Only a quarantined run can resume. Stale changes fail. Revocation is terminal. Keep this API and all provisioning capability away from agents. The lab assumes an authenticated operator and does not provide an administration service.
 
-The live fixture runs two real stdio child processes with a shared governance context and a temporary synthetic effect journal. It allows a marketing-only public write, blocks the later transformed HR-plus-marketing public write and permits the internal write. Expected: exactly one public write, one internal write, two guarded children, HMAC audit verification and zero selected HR canary matches in the audit. The unit suite separately checks individually permitted domains that become forbidden when combined, unknown tools, full definition binding, mutation of input configuration, concurrent exposure, denied authorization consumption, and invalid policy configuration. No network, model API key, real HR data or production credentials are needed.
+HMAC detects altered rows. It cannot detect restoration of an entire earlier valid file without an independent checkpoint. Protect the directory, clock, issuer configuration and key material. Do not use network filesystems or rely on this ledger across hosts. Exposure and grant consumption are separate transactions.
 
-## Security boundaries and next steps
+## Workload identity and telemetry
 
-- Covers guarded `tools/call` only. Resources/prompts, server-initiated requests, other protocol messages, direct APIs, arbitrary child file/network activity, credentials, local memory and untrusted host code require separate isolation and mediation. Do not treat this as a comprehensive DLP product.
-- Host-controlled labels describe potential data access, not proof of semantic lineage. All past domains are treated as present, including errors and blocked results. This may overblock legitimate work.
-- The ledger is process-local; persistence, multi-host atomicity, root-run lifecycle and recovery are outstanding. A fresh object must not be used to continue a prior exposed run.
-- The trusted host must review the complete contract and lock, isolate children, ensure every relevant tool is mapped and constrain real destinations; signed policy distribution, independent issuer/workload attestation, trusted external policy storage and enforcement at the actual resource remain future work.
-- Default argument capture is prohibited. Other metadata, error strings and tool names may still be sensitive; do not export raw production traces.
-- This is a candidate for review and independent reproduction, not a claim of production readiness or independent assessment. Do not change the release version or publish registry artifacts from this branch.
+Use a dedicated trust bundle and client certificate on the host's verified TLS contexts. The operator selects a fixed HTTPS exchange endpoint. `exchange_access_token` sends a constrained token-exchange request, rejects redirects, extra scope, refresh tokens and malformed or oversized responses. Do not pass credentials over MCP. A returned token must still pass resource verification.
 
-## Research sequencing
+The signed run can pin `workload_profile(issuer, public_key, audience)`. When present, the guard requires a verified `WorkloadSession` on a fresh server-side mutual TLS connection and a delegated grant for every tool. The host must associate the incoming request with that exact connection. The verifier checks the sole URI SAN against the expected SPIFFE-style actor, certificate thumbprint, Ed25519 issuer key, issuer, audience, principal, current actor, session, run, exact scope and lifetime of at most 300 seconds. Nested actor history supplies no authority. See [the TLS fixture](../tests/test_workload.py). Live SPIRE issuance, trust rotation, provider interoperability and certificate revocation remain unverified.
 
-1. Independently reproduce and measure this fixed-endpoint challenge.
-2. Bind the contract identity/digest and lifecycle to authenticated root delegation and a durable, shared ledger; test revocation, concurrent reads/writes, recovery, and untrusted context reset.
-3. Explore SPIFFE/SPIRE workload identity and explicit token-exchange lineage; then contract-aware telemetry and bounded human review.
-4. Evaluate runtime risk signals separately from hard decisions. Compensation requires explicitly authorized, resource-specific reversible operations; never assume rollback of irreversible effects.
+Audit events and spans expose contract digest and flags for durability and workload checks. Tool names and metadata may still be sensitive. A canary check cannot prove absence of every leak. Never export raw production traces from the lab.
+
+## Containment limits
+
+[The recovery exercise](../tests/containment_lab.py) authenticates an operator decision bound to a revoked run, resource identifier and revision. Signed evidence and the draft change commit together. No production rollback is implemented. Irreversible effects need human handling.
+
+Coverage is limited to guarded tools/call. Other protocol methods, direct APIs, child file and network access and host compromise require independent isolation. Domain labels model possible access without inspecting semantic lineage. No risk score overrides a denial. Broader work includes external checkpoints, distributed enforcement, measured false positives, live identity integration and independent review.

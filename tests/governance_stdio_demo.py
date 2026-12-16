@@ -74,6 +74,8 @@ def live(session, name, tools, journal, audit):
 
 
 def run_demo():
+    if not __debug__:
+        raise RuntimeError("Run this verification demo without Python optimization")
     with TemporaryDirectory() as tmp:
         path = Path(tmp)
         journal = path / "effects.jsonl"

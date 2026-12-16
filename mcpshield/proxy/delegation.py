@@ -99,7 +99,7 @@ def certificate_digest(cert: Certificate) -> str:
 
 def request_for(principal: str, origin_actor: str, origin_session: str, actor: str, session: str,
                 audience: str, server: str, name: str,
-                definition: dict[str, Any], arguments: dict[str, Any], fields: AmountScope) -> DelegatedRequest:
+                definition: dict[str, Any], arguments: dict[str, Any], fields: AmountScope, *, run_digest: str | None = None) -> DelegatedRequest:
     if not all(_text(v) for v in (principal, origin_actor, origin_session, actor, session, audience, server, name)):
         raise ValueError("missing trusted context")
     if type(arguments) is not dict or not _text(arguments.get(fields.destination)):
@@ -110,6 +110,10 @@ def request_for(principal: str, origin_actor: str, origin_session: str, actor: s
     fixed = {k: v for k, v in arguments.items() if k not in (fields.units, fields.operation)}
     scope = argument_digest({"audience": audience, "server": server, "tool": name,
                              "definition_digest": argument_digest(definition), "fields": asdict(fields), "fixed": fixed})
+    if run_digest is not None:
+        if not _digest(run_digest):
+            raise ValueError("invalid governance run binding")
+        scope = argument_digest({"scope_v1": scope, "governance_run_v1": run_digest})
     return DelegatedRequest(principal, origin_actor, origin_session, actor, session, scope, argument_digest(arguments), units)
 
 
@@ -260,11 +264,14 @@ class DelegatedAuthorization:
     public_key: bytes
     ledger: SQLiteDelegationLedger | PostgresDelegationLedger
     lookup: Callable[[DelegatedRequest], tuple[Certificate, ...] | None]
+    run_digest: str | None = None
     destinations: Mapping[str, str] = field(init=False)
 
     def __post_init__(self) -> None:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+        if self.run_digest is not None and not _digest(self.run_digest):
+            raise ValueError("invalid run digest")
         scopes = dict(self.scopes)
         if (not scopes or not all(_text(v) for v in (self.principal, self.origin_actor, self.origin_session, self.actor, self.session, self.audience, *scopes))
                 or any(type(v) is not AmountScope for v in scopes.values()) or not callable(self.lookup)
@@ -276,7 +283,7 @@ class DelegatedAuthorization:
 
     def consume(self, server: str, name: str, definition: dict[str, Any], arguments: dict[str, Any]) -> Grant:
         request = request_for(self.principal, self.origin_actor, self.origin_session, self.actor, self.session,
-                              self.audience, server, name, definition, arguments, self.scopes[name])
+                              self.audience, server, name, definition, arguments, self.scopes[name], run_digest=self.run_digest)
         chain = self.lookup(request)
         if chain is None:
             raise ValueError("missing delegation")
