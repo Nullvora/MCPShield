@@ -1,6 +1,6 @@
 # Delegated authorization (experimental, embedded host)
 
-Status: development proposal, not part of the published release. See [issue #37](https://github.com/Nullvora/MCPShield/issues/37). The aim is to test a narrowly defined security boundary, not to claim that a proxy can control every action an agent may take.
+Status: experimental rc7 source prerelease candidate; consult the [release page](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) for publication and artifacts. Not production-stable. See [issue #37](https://github.com/Nullvora/MCPShield/issues/37). The aim is to test a narrowly defined security boundary, not to claim that a proxy can control every action an agent may take.
 
 ## Security contract
 
@@ -45,7 +45,7 @@ For multiple workers, install the postgres extra. Provision [the dedicated schem
 
 If a model or untrusted process can access a resource directly with usable credentials, a proxy decision is not complete mediation. Keep credentials in the trusted executor, use resource-side authorization, and apply OS/network restrictions outside the guard. The loopback synthetic payment resource requires an independently generated bearer credential; an unauthenticated or wrong-credential request is rejected. Forwarded authorized bytes are passed to the resource by the trusted executor. A durable operation ID provides resource-side idempotency and conflicting arguments are rejected. This is a lab model, not a production payment adapter, credential broker, real provider or comprehensive sandbox.
 
-From the development branch, with Python 3.12:
+From the rc7 tagged source once published, or from the exact candidate revision, with Python 3.12:
 
 ```sh
 python -m pip install -e ".[dev,postgres]"

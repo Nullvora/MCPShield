@@ -1,6 +1,6 @@
 # Invocation authorization · candidate review notes
 
-Draft for [PR 43](https://github.com/Nullvora/MCPShield/pull/43), related to [issue 37](https://github.com/Nullvora/MCPShield/issues/37). No release tag or package publication accompanies these changes. Use the Git revision to identify a build. Package metadata still carries the previous candidate version.
+Historical review notes for [PR 43](https://github.com/Nullvora/MCPShield/pull/43), related to [issue 37](https://github.com/Nullvora/MCPShield/issues/37). The integrated changes are included in rc7 candidate [PR 47](https://github.com/Nullvora/MCPShield/pull/47); verify the release tag and artifacts before using the version.
 
 ## What changes
 

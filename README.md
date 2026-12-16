@@ -20,14 +20,14 @@ Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
 </div>
 
-## Try the authorization challenge (draft PR 43)
+## Try the authorization challenge (rc7 source prerelease)
 
 Can a tool redirect a report after its recipient was approved? Run a synthetic read and write through the stdio guard, then race four callers for one signed grant. The quick check uses memory streams and a temporary SQLite ledger. It sends no mail and needs no account.
 
-From a clean Python 3.10–3.13 virtual environment with Git installed:
+Once [v1.1.1rc7](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) is published, from a clean Python 3.10–3.13 virtual environment with Git installed:
 
 ```sh
-git clone --depth 1 --branch security/invocation-grants-37 https://github.com/Nullvora/MCPShield.git
+git clone --depth 1 --branch v1.1.1rc7 https://github.com/Nullvora/MCPShield.git
 cd MCPShield
 python -m pip install ".[authorization]"
 python tests/quick_check.py
@@ -35,7 +35,7 @@ python tests/quick_check.py
 
 Expect the approved write to pass once. The changed recipient, wrong session and both replay attempts must be blocked. Exactly one of four concurrent callers should win a separate grant. A mismatch exits nonzero. The installation needs network access. The check runs offline.
 
-[Windows and Linux setup, results and reporting](docs/AUTHORIZATION_CHALLENGE.md) · [Real SDK and Keycloak lab](examples/identity/README.md) · [Candidate review notes](docs/AUTHORIZATION_CANDIDATE.md)
+[Windows and Linux setup, results and reporting](docs/AUTHORIZATION_CHALLENGE.md) · [Real SDK and Keycloak lab](examples/identity/README.md) · [Candidate review notes](docs/AUTHORIZATION_CANDIDATE.md) · [Independent delegated-authorization tester guide](docs/DELEGATION_TESTER_HANDOFF.md)
 
 ## Try MCPShield in five minutes
 
@@ -84,7 +84,7 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install — five-minute static scan
 
-**Public prerelease: [1.1.1rc5 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5).**
+**Verified PyPI installation baseline: [1.1.1rc5 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5).**
 
 **Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use `nullvora-mcpshield` or the exact official GitHub wheel URL. Use a fresh virtual environment to avoid CLI/module conflicts.
 
@@ -100,7 +100,7 @@ mcpshield scan --auto
 
 No MCP server configured yet? Try the [five-minute demo](docs/FIRST_SCAN.md) with a deliberately insecure synthetic configuration. It does not launch MCP servers, contact the example endpoints or require credentials.
 
-Alternatively, install the [official rc5 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc5/nullvora_mcpshield-1.1.1rc5-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
+For the experimental rc7 source prerelease, check [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) for the tagged wheel, source distribution and SHA256SUMS; verify the checksum before installation. The rc7 PyPI upload is separately gated. Alternatively, install the [official rc5 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc5/nullvora_mcpshield-1.1.1rc5-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):

@@ -1,6 +1,6 @@
 # Signed lock provenance (candidate)
 
-Install the optional provenance extra when this feature is released: `python -m pip install 'nullvora-mcpshield[provenance]'`. This uses Ed25519 from the cryptography library; no custom cryptographic primitive is implemented.
+Install the optional provenance extra from the rc7 tagged source (`python -m pip install ".[provenance]"`) or the exact verified rc7 distribution if separately published on PyPI. This uses Ed25519 from the cryptography library; no custom cryptographic primitive is implemented.
 
 Review the lock locally using review-lock. Independently create/manage an Ed25519 key pair using your approved key-management process; the private key must be an unencrypted PKCS#8 PEM file for this initial CLI (keep offline, with restricted OS permissions; do not put it in the repository or runtime host). Distribute the matching SubjectPublicKeyInfo PEM public key through an authenticated channel. Do not trust a key supplied by the server.
 

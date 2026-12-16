@@ -1,10 +1,10 @@
 # Independent reproduction: delegated authorization and resource boundary
 
-Development-branch evaluation for [issue #37](https://github.com/Nullvora/MCPShield/issues/37) and community feedback about direct API bypass and delegated payment revocation. This is a request for critical evaluation, not evidence of an independent audit, a shipped feature, or a guarantee of complete mediation.
+Experimental rc7 evaluation for [issue #37](https://github.com/Nullvora/MCPShield/issues/37) and community feedback about direct API bypass and delegated payment revocation. This is a request for critical evaluation, not evidence of an independent audit, production readiness, or a guarantee of complete mediation.
 
 ## Quick start
 
-Use a disposable Python 3.12 environment and the development branch containing this document. No model API key, paid service, cloud account, production database, real payment or production credentials are needed. Allow loopback traffic and child processes. Do not point anything at a real resource. From the repository root, in a clean shell:
+Use a disposable Python 3.12 environment and the exact rc7 tagged source once [published](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7), or the candidate revision containing this document. No model API key, paid service, cloud account, production database, real payment or production credentials are needed. Allow loopback traffic and child processes. Do not point anything at a real resource. From the repository root, in a clean shell:
 
 ```sh
 git rev-parse HEAD
@@ -42,7 +42,7 @@ Include the revision, platform/Python, command, expected and observed decision, 
 
 Particularly valuable independent tests: revocation timing before and after durable authorization commit; concurrent sibling budgets; credential placement outside graph code; argument/schema/identity substitution; ledger recovery; resource-side idempotency and transactional revocation needs. Do not attempt to access any service or data outside your own explicitly authorized disposable environment.
 
-## Candidate release handoff (not yet shipped)
+## Release and independent-review gates
 
 - [ ] Review the independent signed-provenance change and the ordered authorization stack. Resolve conflicts against main, then run the combined integration tree.
 - [ ] Required CI jobs green; runner cancellations/queues distinguished from failures. Archive exact tested revisions, package build, static and runtime benchmark results, distributed TLS tests and live reproduction.
@@ -50,4 +50,4 @@ Particularly valuable independent tests: revocation timing before and after dura
 - [ ] Independently reproduce the test or record clearly that independent review remains outstanding. Do not claim independent certification.
 - [ ] Maintainer explicitly approves merge and release, then chooses the next prerelease version, generates release notes from the merged tree, verifies package provenance, and verifies fresh installation before announcing it.
 
-Candidate release-note wording, pending verification of the combined release: experimental embedded-host invocation grants; distributed single-use authority; identity integration; signed delegated chains with ancestor revocation and shared budgets; authenticated synthetic resource and reproducible agent-framework evaluation. The controls are opt-in and do not constitute an approval service, production payment integration, universal agent sandbox, resource-side transactional enforcement, or an exactly-once guarantee.
+Release scope: experimental embedded-host invocation grants; distributed single-use authority; identity integration; signed delegated chains with ancestor revocation and shared budgets; authenticated synthetic resource and reproducible agent-framework evaluation. The controls are opt-in and do not constitute an approval service, production payment integration, universal agent sandbox, resource-side transactional enforcement, or an exactly-once guarantee.

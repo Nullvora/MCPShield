@@ -104,4 +104,4 @@ An embedded host can pass a [PostgreSQL ledger](../examples/distributed/README.m
 
 ## Experimental delegated authorization
 
-See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is a development proposal, not a released feature. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.
+See [the delegated authorization security contract and reproduction guide](DELEGATED_AUTHORIZATION.md). It is an experimental embedded-host feature in the rc7 source prerelease candidate, not a production-stable control. A signed chain and atomic ledger govern protected guard dispatch, not unrestricted downstream effects. The trusted issuer, resource credentials, resource-side enforcement, ledger recovery and independent end-to-end integration remain explicit trust boundaries.
