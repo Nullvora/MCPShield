@@ -25,7 +25,7 @@ ARGS = {"to": "supplier@example.invalid", "amount_cents": 50_000, "operation_id"
 
 
 def request(args=ARGS, actor="agent-B", session="session-B"):
-    return request_for("human", actor, session, "payments", "lab", "send_report", TOOL, args, FIELDS)
+    return request_for("human", "agent-A", "session-A", actor, session, "payments", "lab", "send_report", TOOL, args, FIELDS)
 
 
 def signed(key, **fields):
@@ -51,7 +51,7 @@ def child(key, parent, *, args=ARGS, actor="agent-B", session="session-B", deleg
 
 
 def auth_for(ledger, key, chain, **changes):
-    fields = dict(principal="human", actor="agent-B", session="session-B", audience="payments", scopes={"send_report": FIELDS},
+    fields = dict(principal="human", origin_actor="agent-A", origin_session="session-A", actor="agent-B", session="session-B", audience="payments", scopes={"send_report": FIELDS},
                   public_key=key.public_key().public_bytes_raw(), ledger=ledger, lookup=lambda _: chain)
     fields.update(changes)
     return DelegatedAuthorization(**fields)
@@ -104,7 +104,7 @@ def test_modified_invocation(scenario, field, value):
     assert attempt(auth)
 
 
-@pytest.mark.parametrize("changes", [{"principal": "other"}, {"actor": "agent-C"}, {"session": "other"}, {"audience": "other"}])
+@pytest.mark.parametrize("changes", [{"principal": "other"}, {"origin_actor": "agent-X"}, {"origin_session": "other-root-session"}, {"actor": "agent-C"}, {"session": "other"}, {"audience": "other"}])
 def test_host_binding(scenario, changes):
     ledger, key, parent, leaf = scenario
     assert not attempt(auth_for(ledger, key, (parent, leaf), **changes))
@@ -203,7 +203,7 @@ def _worker(ledger, public, chain, args, barrier, output, revoke=False):
         ledger.revoke(chain[0].grant_id)
         output.put("revoked")
         return
-    auth = DelegatedAuthorization("human", "agent-B", "session-B", "payments", {"send_report": FIELDS}, public, ledger, lambda _: chain)
+    auth = DelegatedAuthorization("human", "agent-A", "session-A", "agent-B", "session-B", "payments", {"send_report": FIELDS}, public, ledger, lambda _: chain)
     output.put(attempt(auth, args))
 
 
@@ -290,3 +290,11 @@ def test_revocation_after_consumption_does_not_refund(scenario):
     assert not attempt(auth_for(ledger, key, (parent, child(key, parent))))
     with sqlite3.connect(ledger.path) as db:
         assert db.execute("SELECT units FROM used WHERE id=?", (parent.grant_id,)).fetchone() == (50_000,)
+
+@pytest.mark.parametrize("replacement", [{"session": "foreign-root-session"}, {"subject": "agent-X"}])
+def test_fully_signed_chain_from_other_origin(scenario, replacement):
+    ledger, key, parent, _ = scenario
+    other = replace(parent, **replacement, signature=b"")
+    other = replace(other, signature=key.sign(certificate_bytes(other)))
+    assert not attempt(auth_for(ledger, key, (other, child(key, other))))
+    assert attempt(auth_for(ledger, key, (parent, child(key, parent))))

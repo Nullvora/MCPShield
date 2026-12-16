@@ -58,6 +58,8 @@ class AmountScope:
 @dataclass(frozen=True)
 class DelegatedRequest:
     principal: str
+    origin_actor: str
+    origin_session: str
     actor: str
     session: str
     scope_digest: str
@@ -95,9 +97,10 @@ def certificate_digest(cert: Certificate) -> str:
     return "sha256:" + hashlib.sha256(certificate_bytes(cert) + cert.signature).hexdigest()
 
 
-def request_for(principal: str, actor: str, session: str, audience: str, server: str, name: str,
+def request_for(principal: str, origin_actor: str, origin_session: str, actor: str, session: str,
+                audience: str, server: str, name: str,
                 definition: dict[str, Any], arguments: dict[str, Any], fields: AmountScope) -> DelegatedRequest:
-    if not all(_text(v) for v in (principal, actor, session, audience, server, name)):
+    if not all(_text(v) for v in (principal, origin_actor, origin_session, actor, session, audience, server, name)):
         raise ValueError("missing trusted context")
     if type(arguments) is not dict or not _text(arguments.get(fields.destination)):
         raise ValueError("invalid destination")
@@ -107,7 +110,7 @@ def request_for(principal: str, actor: str, session: str, audience: str, server:
     fixed = {k: v for k, v in arguments.items() if k not in (fields.units, fields.operation)}
     scope = argument_digest({"audience": audience, "server": server, "tool": name,
                              "definition_digest": argument_digest(definition), "fields": asdict(fields), "fixed": fixed})
-    return DelegatedRequest(principal, actor, session, scope, argument_digest(arguments), units)
+    return DelegatedRequest(principal, origin_actor, origin_session, actor, session, scope, argument_digest(arguments), units)
 
 
 def verify_chain(chain: tuple[Certificate, ...], request: DelegatedRequest, public_key: bytes) -> tuple[Certificate, ...]:
@@ -131,7 +134,8 @@ def verify_chain(chain: tuple[Certificate, ...], request: DelegatedRequest, publ
         seen.add(cert.grant_id)
         actors.add(cert.subject)
         if index == 0:
-            if (cert.parent_id, cert.parent_digest, cert.delegator) != ("", "", request.principal):
+            if ((cert.parent_id, cert.parent_digest, cert.delegator) != ("", "", request.principal)
+                    or (cert.subject, cert.session) != (request.origin_actor, request.origin_session)):
                 raise ValueError("invalid root")
         else:
             parent = chain[index - 1]
@@ -247,6 +251,8 @@ class PostgresDelegationLedger:
 @dataclass(frozen=True)
 class DelegatedAuthorization:
     principal: str
+    origin_actor: str
+    origin_session: str
     actor: str
     session: str
     audience: str
@@ -260,7 +266,7 @@ class DelegatedAuthorization:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
         scopes = dict(self.scopes)
-        if (not scopes or not all(_text(v) for v in (self.principal, self.actor, self.session, self.audience, *scopes))
+        if (not scopes or not all(_text(v) for v in (self.principal, self.origin_actor, self.origin_session, self.actor, self.session, self.audience, *scopes))
                 or any(type(v) is not AmountScope for v in scopes.values()) or not callable(self.lookup)
                 or type(self.public_key) is not bytes or type(self.ledger) not in (SQLiteDelegationLedger, PostgresDelegationLedger)):
             raise ValueError("invalid delegated authorization configuration")
@@ -269,7 +275,8 @@ class DelegatedAuthorization:
         object.__setattr__(self, "destinations", MappingProxyType({k: v.destination for k, v in scopes.items()}))
 
     def consume(self, server: str, name: str, definition: dict[str, Any], arguments: dict[str, Any]) -> Grant:
-        request = request_for(self.principal, self.actor, self.session, self.audience, server, name, definition, arguments, self.scopes[name])
+        request = request_for(self.principal, self.origin_actor, self.origin_session, self.actor, self.session,
+                              self.audience, server, name, definition, arguments, self.scopes[name])
         chain = self.lookup(request)
         if chain is None:
             raise ValueError("missing delegation")
