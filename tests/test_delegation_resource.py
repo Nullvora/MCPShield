@@ -4,6 +4,7 @@ import importlib.util
 import json
 import secrets
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import httpx
@@ -52,7 +53,7 @@ def test_guard_and_authenticated_resource(tmp_path):
         ledger.revoke(parent.grant_id)
         new = dict(ARGS, operation_id="b"*32, amount_cents=1)
         assert execute((parent, child(key, parent, args=new)), new) is None
-        with sqlite3.connect(effect_path) as db:
+        with closing(sqlite3.connect(effect_path)) as db, db:
             assert db.execute("SELECT operation,cents FROM effects").fetchall() == [(ARGS["operation_id"], 50_000)]
-        with sqlite3.connect(ledger_path) as db:
+        with closing(sqlite3.connect(ledger_path)) as db, db:
             assert db.execute("SELECT units FROM used WHERE id=?", (parent.grant_id,)).fetchone() == (125_000,)

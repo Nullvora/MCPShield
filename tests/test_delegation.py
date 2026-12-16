@@ -2,6 +2,7 @@
 """Synthetic grants, no real payments, network services or credentials."""
 import multiprocessing
 import sqlite3
+from contextlib import closing
 import time
 from dataclasses import replace
 from uuid import uuid4
@@ -77,7 +78,7 @@ def test_valid_then_replay_and_restart(scenario):
     ledger, key, parent, leaf = scenario
     assert attempt(auth_for(ledger, key, (parent, leaf)))
     assert not attempt(auth_for(SQLiteDelegationLedger(ledger.path, ledger.ledger_id), key, (parent, leaf)))
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         assert dict(db.execute("SELECT id, units FROM used")) == {parent.grant_id: 50_000, leaf.grant_id: 50_000}
 
 
@@ -90,7 +91,7 @@ def test_transitive_revocation(scenario, which):
     ledger.revoke(chain[["root", "intermediate", "leaf"].index(which)].grant_id)
     ledger.revoke(chain[["root", "intermediate", "leaf"].index(which)].grant_id)
     assert not attempt(auth_for(ledger, key, chain))
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         assert not db.execute("SELECT * FROM used").fetchall()
 
 
@@ -184,10 +185,10 @@ def test_missing_corrupt_wrong_identity_locked_and_clock(scenario):
     ledger, key, parent, leaf = scenario
     auth = auth_for(ledger, key, (parent, leaf))
     assert not attempt(replace(auth, ledger=replace(ledger, ledger_id=uuid4())))
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         assert not attempt(auth)
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         db.execute("UPDATE clock SET last_seen=?", (int(time.time())+600,))
     assert not attempt(auth)
     ledger.path.unlink()
@@ -245,7 +246,7 @@ def test_revocation_races_consumption(scenario):
     results = run_race(ledger, key, [((parent, leaf), ARGS, False), ((parent, leaf), ARGS, True)])
     assert "revoked" in results
     assert not attempt(auth_for(ledger, key, (parent, child(key, parent))))
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         spent = db.execute("SELECT units FROM used WHERE id=?", (leaf.grant_id,)).fetchone()
         assert (spent == (50_000,)) == (True in results)
 
@@ -288,7 +289,7 @@ def test_revocation_after_consumption_does_not_refund(scenario):
     assert attempt(auth_for(ledger, key, (parent, leaf)))
     ledger.revoke(parent.grant_id)
     assert not attempt(auth_for(ledger, key, (parent, child(key, parent))))
-    with sqlite3.connect(ledger.path) as db:
+    with closing(sqlite3.connect(ledger.path)) as db, db:
         assert db.execute("SELECT units FROM used WHERE id=?", (parent.grant_id,)).fetchone() == (50_000,)
 
 @pytest.mark.parametrize("replacement", [{"session": "foreign-root-session"}, {"subject": "agent-X"}])
