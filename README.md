@@ -20,29 +20,28 @@ Built by [Nullvora](https://nullvora.com) · Securing agentic AI
 
 </div>
 
-## Try the authorization challenge (rc7 source prerelease)
+## Test authorization in rc7
 
-Can a tool redirect a report after its recipient was approved? Run a synthetic read and write through the stdio guard, then race four callers for one signed grant. The quick check uses memory streams and a temporary SQLite ledger. It sends no mail and needs no account.
-
-Once [v1.1.1rc7](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) is published, from a clean Python 3.10–3.13 virtual environment with Git installed:
+Can a tool redirect an approved report? Can four callers reuse one grant? Try the offline challenge with synthetic data in a fresh Python 3.10–3.13 virtual environment. The commands below use Git for the tagged fixtures and PyPI for the installed code. Run them from the parent directory.
 
 ```sh
 git clone --depth 1 --branch v1.1.1rc7 https://github.com/Nullvora/MCPShield.git
-cd MCPShield
-python -m pip install ".[authorization]"
-python tests/quick_check.py
+python -m pip install "nullvora-mcpshield[authorization]==1.1.1rc7"
+python -E -s MCPShield/tests/quick_check.py --json
 ```
 
-Expect the approved write to pass once. The changed recipient, wrong session and both replay attempts must be blocked. Exactly one of four concurrent callers should win a separate grant. A mismatch exits nonzero. The installation needs network access. The check runs offline.
+Look for `"passed": true` in the JSON and exactly one winner out of four. The guard should block the changed recipient, wrong session and both replay attempts. The check runs locally with memory streams and a temporary SQLite ledger. It sends no email.
 
-[Windows and Linux setup, results and reporting](docs/AUTHORIZATION_CHALLENGE.md) · [Real SDK and Keycloak lab](examples/identity/README.md) · [Candidate review notes](docs/AUTHORIZATION_CANDIDATE.md) · [Independent delegated-authorization tester guide](docs/DELEGATION_TESTER_HANDOFF.md)
+**[Report a result or setup problem](https://github.com/Nullvora/MCPShield/issues/new?template=rc7_reproduction.yml)** · [Windows and Linux instructions](docs/AUTHORIZATION_CHALLENGE.md) · [Live LangGraph and resource test](docs/DELEGATION_TESTER_HANDOFF.md) · [Private security reporting](SECURITY.md)
+
+This experimental prerelease still needs independent testing. The quick check covers one signed grant boundary. The live exercise separately tests delegation and the receiving resource. See the [SDK and Keycloak lab](examples/identity/README.md) and [candidate review notes](docs/AUTHORIZATION_CANDIDATE.md) for further evaluation.
 
 ## Try MCPShield in five minutes
 
-Install the official public beta in a clean Python 3.10+ virtual environment:
+Install the experimental prerelease in a clean Python 3.10+ virtual environment:
 
 ```bash
-python -m pip install nullvora-mcpshield==1.1.1rc5
+python -m pip install nullvora-mcpshield==1.1.1rc7
 mcpshield --version
 mcpshield scan --auto
 ```
@@ -84,7 +83,7 @@ MCPShield checks for all of these locally, in CI and at runtime — without a re
 
 ## Install — five-minute static scan
 
-**Verified PyPI installation baseline: [1.1.1rc5 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5).**
+**Verified PyPI installation baseline: [1.1.1rc7 on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc7/) and [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7).**
 
 **Distribution safety:** The PyPI name `mcpshield` belongs to a different project. Do not use `pip install mcpshield` to install Nullvora's toolkit. Use `nullvora-mcpshield` or the exact official GitHub wheel URL. Use a fresh virtual environment to avoid CLI/module conflicts.
 
@@ -93,14 +92,14 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install nullvora-mcpshield==1.1.1rc5
+python -m pip install nullvora-mcpshield==1.1.1rc7
 mcpshield --version
 mcpshield scan --auto
 ```
 
 No MCP server configured yet? Try the [five-minute demo](docs/FIRST_SCAN.md) with a deliberately insecure synthetic configuration. It does not launch MCP servers, contact the example endpoints or require credentials.
 
-For the experimental rc7 source prerelease, check [GitHub Releases](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) for the tagged wheel, source distribution and SHA256SUMS; verify the checksum before installation. The rc7 PyPI upload is separately gated. Alternatively, install the [official rc5 wheel](https://github.com/Nullvora/MCPShield/releases/download/v1.1.1rc5/nullvora_mcpshield-1.1.1rc5-py3-none-any.whl) after verifying its checksum, or install from the extracted tagged source archive as shown below. The rc3 Linux AMD64 Docker archive is available separately; GHCR remains private. See [distribution guide](docs/DISTRIBUTION.md).
+The [rc7 GitHub prerelease](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) includes the wheel, source distribution and SHA256SUMS. Check the [published hashes](docs/DISTRIBUTION.md) before installing from a downloaded file. To develop from the tagged source, extract the GitHub source archive and run the following commands.
 
 ```bash
 # From the extracted MCPShield directory (Python 3.10+):
@@ -121,9 +120,9 @@ The runtime guard is defense in depth, not a sandbox. Run untrusted servers with
 OS/container restrictions and network egress controls. A clean scan is not proof
 that a server is safe. Legacy batched JSON-RPC messages are rejected by the guard.
 
-## Python distribution (1.1.1rc5)
+## Python distribution (1.1.1rc7)
 
-The official PyPI distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. The public beta release was uploaded using GitHub OIDC Trusted Publishing. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
+The official PyPI distribution is `nullvora-mcpshield`; the command and import name remain `mcpshield`. This prerelease was uploaded using GitHub OIDC Trusted Publishing. See [PyPI publishing](docs/PYPI_PUBLISHING.md).
 
 ## Drift Intelligence (1.1.1rc3)
 

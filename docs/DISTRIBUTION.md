@@ -1,8 +1,20 @@
-# Verified distribution — MCPShield 1.1.1rc3
+# MCPShield 1.1.1rc7 distribution
 
-The official GitHub prerelease is https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc3, targeting commit 0274c3edf4a5e89265ce79bc11ff87a5a0e5bf83. Its wheel and source archive have a SHA256SUMS manifest. Install from that release in a clean virtual environment. The bare PyPI name mcpshield is a different project.
+Use [nullvora-mcpshield on PyPI](https://pypi.org/project/nullvora-mcpshield/1.1.1rc7/#files) or the [GitHub prerelease](https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7) at `e2b18a2729db528bf8a359750209ce457d688269`. The bare PyPI project `mcpshield` belongs to another publisher.
 
-## Container distribution
+```sh
+python -m pip install nullvora-mcpshield==1.1.1rc7
+mcpshield --version
+```
+
+| File | SHA-256 on PyPI and GitHub |
+| --- | --- |
+| `nullvora_mcpshield-1.1.1rc7-py3-none-any.whl` | `4d67f14f64fbf21fa2f0458f3a783de58dc9c5fbd3708f600a4de48e0eae7656` |
+| `nullvora_mcpshield-1.1.1rc7.tar.gz` | `c3a7a5d01e26333b0daa3a2f409cc8d05d669c3780805c069f98bdc1d0f80d25` |
+
+The [publishing run](https://github.com/Nullvora/MCPShield/actions/runs/49887470362) verified the release artifacts. See the [offline challenge](AUTHORIZATION_CHALLENGE.md) to test the installed wheel.
+
+## Historical rc3 container distribution
 
 The Container archive workflow builds from the exact released commit, verifies a local offline scan, saves the Linux amd64 image to a compressed Docker archive, reloads it, checks the version and publishes the archive with a separate SHA256SUMS file. Check that both assets exist in the release before use. This is a downloadable image archive, not a registry publication, and no floating latest tag is supplied.
 
@@ -19,11 +31,3 @@ For static scans of your configuration use a read-only bind mount, and review th
 ## GHCR authorization
 
 The rc2 workflow reached Docker push after successful authentication, local build and smoke test. GHCR rejected the push with 'denied'; the exact account-side cause is not established. An organization/package administrator must inspect package creation policy and the existing package (if any), and grant MCPShield repository Actions write access under Manage Actions access. Keep job-level packages: write. Do not relax organization-wide privileges or use a personal token in source. Verify anonymous pull before claiming public availability.
-
-## PyPI
-
-Do not publish the unrelated bare name. Verify an organization-qualified name and register a PyPI pending trusted publisher, specifying the exact organization/repository/workflow/environment. Use a new package version, review wheel metadata, and perform isolated installation and registry verification. Ownership of a candidate name is not implied by its absence from search. Do not enable publishing until ownership and authentication are confirmed.
-
-## Community
-
-The rc3 release is verified. Drift evidence consists of baseline-relative hashes and structural field hash deltas, not reconstructable plaintext. No autonomous polling or underlying behavior attestation is claimed.

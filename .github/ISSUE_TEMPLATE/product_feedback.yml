@@ -9,7 +9,7 @@ body:
     id: environment
     attributes:
       label: Version, operating system and MCP client
-      placeholder: "1.1.1rc5 / Ubuntu / client name"
+      placeholder: "1.1.1rc7 / Ubuntu / client name"
     validations:
       required: true
   - type: dropdown
