@@ -24,6 +24,23 @@ python tests/containment_lab.py
 
 For a reproduction report, record the commit, operating system, Python version, test totals, first failing test and observed effect counts. Share only sanitized results. Exclude tokens, arguments, identities, ledgers and private keys. Independent reproduction remains open. Report security-sensitive findings through [SECURITY.md](../SECURITY.md).
 
+## Predeclared boundary matrix (next-release research)
+
+The matrix tests every subset of potential exposure to the three synthetic domains, against three fixed receiving tools. It extends the demonstration without changing any runtime policy or rc7 artifact. Expectations are explicit in `tests/benchmark_data_governance.py` and do not depend on the guard's reported decision. Each case compares the visible RPC response with the journal written by the receiving process, including positive controls. Each exposure scenario starts two new local stdio children and a fresh in-memory run; repeats alternate source-read order. No external system, model or business data participates.
+
+```sh
+python -m pytest -q tests/test_data_governance_matrix.py
+python tests/benchmark_data_governance.py --repeats 3
+```
+
+The expected result per repeat is 24 destination calls (13 allowed and 11 denied), with every permitted call producing exactly one matching synthetic effect. Both marketing-only and directory-only reads must permit the composed sink, but their combination must not. The report records false allows/denials from the effect journal, response/effect discrepancies, verified audit-chain failures and selected raw-canary matches. A mismatch exits nonzero. It exports case labels and counts, not data, identities or raw audit logs.
+
+The timing measurement covers the client-observed local call round trip including guard, IPC, audit and fixture handling, but excludes startup, provisioning, source reads and journal verification. Report p50/p95 separately for expected permitted and denied trials. This is neither isolated policy overhead nor a production containment-time measurement; the allowed path writes a journal while the denied path does not. Repeat on other machines and report machine, Python and commit. Do not generalize synthetic false-positive/negative counts to real traffic, or count new runs by the maintainer or CI as independent validation.
+
+Initial maintainer run (Linux x86_64, Python 3.12.16, 18 Dec 2026, branch base `9b8af89e37bf` plus matrix changes): 39 allowed and 33 denied out of 72 destination decisions, no false allows/denials, no response/effect inconsistencies, all audit chains verified, zero selected canary matches. Local p50/p95 round trips were approximately 0.876/1.807 ms for expected allows and 0.509/1.369 ms for expected denials. These are observed samples, not guarantees.
+
+Research context: the [OWASP ASI02 tool misuse](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/) and [ASI03 identity and privilege abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/) entries motivate the boundaries. The [Google January 2025 threat-intelligence report](https://cloud.google.com/blog/topics/threat-intelligence/adversarial-misuse-generative-ai) and [Microsoft November 2026 analysis of agentic tooling abuse](https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/) provide context, not evidence that this prototype stops those campaigns. This matrix is fixed-endpoint and model-independent; it does not cover arbitrary direct API actions or prove comprehensive information-flow security. Durable/multi-host checkpoints, adverse load, and independent replication remain research questions.
+
 ## Policy and grant configuration
 
 The trusted host supplies a version-1 contract and an independently reviewed lock. Each exact server and tool name maps to a full definition digest computed with `argument_digest`. The `reads` list identifies domains a response may expose. The `accepts` list limits which earlier exposures may reach this tool. A forbidden combination restricts an otherwise allowed set. Domains come from the host. A model cannot relabel data.
