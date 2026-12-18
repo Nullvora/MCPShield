@@ -88,3 +88,15 @@ Audit events and spans expose contract digest and flags for durability and workl
 [The recovery exercise](../tests/containment_lab.py) authenticates an operator decision bound to a revoked run, resource identifier and revision. Signed evidence and the draft change commit together. No production rollback is implemented. Irreversible effects need human handling.
 
 Coverage is limited to guarded tools/call. Other protocol methods, direct APIs, child file and network access and host compromise require independent isolation. Domain labels model possible access without inspecting semantic lineage. No risk score overrides a denial. Broader work includes external checkpoints, distributed enforcement, measured false positives, live identity integration and independent review.
+
+## Controlled concurrent requests and revocation
+
+`tests/test_governance_concurrency.py` uses 2 and 4 independent live source guards followed by the same number of live destination guards, each with a separate RPC connection, audit log and effect journal. All guards reopen the same authenticated single-host run ledger. Separate client threads start each request batch together. Successful marketing and directory reads must retain the union of both domains and exact revision increments. Concurrent internal writes must reach their own journals; composed writes must not.
+
+The controlled race pauses each otherwise-permitted destination request after its successful real preflight transaction and before its final reservation. The operator rejects a stale revision, then commits terminal revocation using the current revision; only then does the test release the requests. The instrumented test does not replace an authorization decision or the receiving process. It requires explicit revocation responses, unchanged journals and state, rejection by both existing and restarted guards, and rejection of an operator resume. All audit chains must verify; selected synthetic values must not appear in the audit logs.
+
+```sh
+python -m pytest -q tests/test_governance_concurrency.py
+```
+
+Five consecutive maintainer runs on Linux/Python 3.12.16 passed both cases. Across the ten scenario executions: 30 parallel source reads, 15 permitted internal writes and 15 denied composed writes, 30 in-flight requests paused before final reservation, 30 requests started after committed revocation, and 10 restarted-guard requests. All expected writes matched their journals; no denied request produced an effect. These are repeated controlled schedules, not a randomized workload or independent replication. The experiment does not claim revocation cancels requests after final reservation, measure revocation latency, establish maximum throughput, or resolve rollback of an authentic earlier ledger.
