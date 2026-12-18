@@ -35,7 +35,9 @@ from mcpshield.models import ServerInventory, Severity
 from mcpshield.pinning import classify_tool_change, tool_digest
 from mcpshield.proxy.authorization import Authorization, Grant
 from mcpshield.proxy.delegation import DelegatedAuthorization
+from mcpshield.proxy.governance import DataGovernance
 from mcpshield.proxy.policy import Policy, argument_digest
+from mcpshield.proxy.workload import WorkloadSession
 from mcpshield.telemetry import NullExporter, Span, new_span_id, new_trace_id, parse_traceparent
 
 BLOCK_PREFIX = "⛔ Blocked by MCPShield policy"
@@ -84,7 +86,9 @@ class StdioGuard:
                  lock: Optional[dict[str, Any]] = None, server_name: str = "server",
                  stdin: Optional[IO[bytes]] = None, stdout: Optional[IO[bytes]] = None, env: Optional[dict[str, str]] = None,
                  exporter: Any = None, capture_arguments: bool = False, *,
-                 authorization: Authorization | DelegatedAuthorization | None = None):
+                 authorization: Authorization | DelegatedAuthorization | None = None,
+                 governance: DataGovernance | None = None,
+                 workload: WorkloadSession | None = None):
         if authorization is not None:
             if type(authorization) not in (Authorization, DelegatedAuthorization):
                 raise ValueError("invalid authorization configuration")
@@ -97,6 +101,38 @@ class StdioGuard:
                 definition = pins.get(name, {}).get("definition")
                 if not isinstance(definition, dict) or definition.get("name") != name or tool_digest(definition) != pins[name].get("digest"):
                     raise ValueError("authorization requires complete reviewed pins")
+        if governance is not None:
+            if type(governance) is not DataGovernance or not policy.enforce or not policy.require_pinned or policy.pinning_mode != "strict" or not lock:
+                raise ValueError("data governance requires strict enforced pins")
+            if capture_arguments or policy.allow_sampling:
+                raise ValueError("data governance requires argument capture and sampling disabled")
+            configured_pins = lock.get("servers", {}).get(server_name, {}).get("tools", {})
+            governance.validate_pins(server_name, configured_pins)
+            for tool in configured_pins:
+                if governance.requires_grant(server_name, tool) and (
+                        authorization is None or tool not in authorization.destinations):
+                    raise ValueError("data contract requires an invocation grant for this tool")
+            if authorization is not None:
+                root = authorization.origin_session if isinstance(authorization, DelegatedAuthorization) else authorization.session
+                if governance.principal != authorization.principal or governance.root_session != root:
+                    raise ValueError("authorization and data governance contexts differ")
+                if governance.ledger is not None and (
+                        not isinstance(authorization, DelegatedAuthorization)
+                        or authorization.origin_actor != governance.ledger.binding.origin_actor
+                        or authorization.run_digest != governance.ledger.binding.digest):
+                    raise ValueError("durable governance requires run-bound delegation")
+        if isinstance(authorization, DelegatedAuthorization) and authorization.run_digest is not None and (
+                governance is None or governance.ledger is None):
+            raise ValueError("run-bound grants require durable governance")
+        if governance and governance.ledger and governance.ledger.binding.workload_profile and workload is None:
+            raise ValueError("signed run requires workload verification")
+        if workload is not None:
+            if (type(workload) is not WorkloadSession or not isinstance(authorization, DelegatedAuthorization)
+                    or governance is None or governance.ledger is None):
+                raise ValueError("workload verification requires durable delegated governance")
+            workload.verify(governance.ledger.binding, authorization)
+        self.workload = workload
+        self.governance = governance
         self.authorization = authorization
         if policy.mode not in ("enforce", "monitor"):
             raise ValueError("policy mode must be enforce or monitor")
@@ -155,6 +191,8 @@ class StdioGuard:
     # ------------------------------------------------------------------ io
     def _log(self, event: str, **fields: Any) -> None:
         if self.audit:
+            if self.governance and event in ("tool_call", "grant_consumed", "tool_result"):
+                fields.update(self._governance_attrs())
             self.audit.write(event, server=self.server_name, session=self.session_id, **fields)
 
     def _to_client(self, obj: Any = None, raw: Optional[bytes] = None) -> None:
@@ -275,7 +313,7 @@ class StdioGuard:
                             self.pin_page_inflight = True
                     self.calls[rid] = {"kind": "list", "start_ns": time.time_ns(), "pin_generation": generation}
             if method == "tools/call":
-                if self.authorization and params["name"] in self.authorization.destinations:
+                if self.governance or (self.authorization and params["name"] in self.authorization.destinations):
                     if set(msg) != {"jsonrpc", "id", "method", "params"} or set(params) != {"name", "arguments"}:
                         self.pending.pop(rid, None)
                         self._reject("client")
@@ -316,6 +354,36 @@ class StdioGuard:
                     and (not age or time.monotonic() - self.pin_checked_at[name] < age)
                     and grant.issued_at <= time.time() < grant.expires_at)
 
+    def _governance_attrs(self) -> dict[str, Any]:
+        assert self.governance
+        return {"mcpshield.contract.digest": self.governance.contract_digest,
+                "mcpshield.contract.durable": self.governance.ledger is not None,
+                "mcpshield.contract.workload_required": self.workload is not None}
+
+    def _govern(self, name: str, *, commit: bool = False) -> str | None:
+        assert self.governance
+        try:
+            deadline = None
+            if self.governance.requires_grant(self.server_name, name) and (
+                    self.authorization is None or name not in self.authorization.destinations):
+                return "contract_grant_required"
+            if self.workload is not None:
+                assert self.governance.ledger and isinstance(self.authorization, DelegatedAuthorization)
+                if name not in self.authorization.destinations:
+                    return "contract_unsigned_workload_tool"
+                deadline = self.workload.verify(self.governance.ledger.binding, self.authorization)
+            with self._pin_lock:
+                checked = self.pin_checked_at.get(name)
+                if (not self.pin_list_complete or name not in self.tool_defs or name in self.hidden_tools
+                        or self.policy.max_pin_age_seconds and (checked is None or time.monotonic() - checked >= self.policy.max_pin_age_seconds)):
+                    return "contract_pin_invalid"
+                reason = self.governance.decide(self.server_name, name, self.tool_defs[name], commit=commit)
+                if deadline is not None and time.time() >= deadline:
+                    return "contract_workload_expired"
+                return reason
+        except Exception:  # noqa: BLE001 - fail closed without exporting policy or data
+            return "contract_evaluation_failed"
+
     def _gate_call(self, rid: Any, params: dict[str, Any], modern: bool) -> bool:
         """Return True if the call was blocked (and answered)."""
         name = str(params.get("name", ""))
@@ -346,10 +414,18 @@ class StdioGuard:
         if r:
             reasons.append(r)
         ticket = None
+        if self.governance:
+            if reasons:
+                reasons = ["existing policy or pinning check denied invocation"]
+            else:
+                denied = self._govern(name)
+                if denied:
+                    reasons = [denied]
         if self.authorization:
             if reasons:
                 # Existing policy diagnostics may contain raw paths or host names.
-                reasons = ["existing policy or pinning check denied invocation"]
+                if not self.governance:
+                    reasons = ["existing policy or pinning check denied invocation"]
             elif name in self.authorization.destinations:
                 ticket = self._authorize(name, args)
                 if ticket is None:
@@ -361,14 +437,21 @@ class StdioGuard:
         self.calls[rid] = {"kind": "call", "tool": name, "start_ns": time.time_ns(), "decision": decision, "reasons": reasons,
                            "arguments": preview, "traceparent": parse_traceparent(meta.get("traceparent"))}
         if not reasons:
-            if ticket is None:
-                self._log("tool_call", tool=name, arguments=preview, decision="allow")
+            if ticket is not None:
+                self._log("grant_consumed", tool=name)
+                # Recheck after potentially slow audit I/O, immediately before dispatch.
+                if not self._still_current(name, ticket):
+                    reasons.append("authorization or pin expired or invalidated")
+            if not reasons and self.governance:
+                denied = self._govern(name, commit=True)
+                if denied:
+                    reasons.append(denied)
+            if not reasons and ticket is not None and self.governance and not self._still_current(name, ticket):
+                reasons.append("authorization or pin expired or invalidated")
+            if not reasons:
+                if ticket is None:
+                    self._log("tool_call", tool=name, arguments=preview, decision="allow")
                 return False
-            self._log("grant_consumed", tool=name)
-            # Recheck after potentially slow audit I/O, immediately before dispatch.
-            if self._still_current(name, ticket):
-                return False
-            reasons.append("authorization or pin expired or invalidated")
             decision = self.calls[rid]["decision"] = "block"
         self._log("tool_call", tool=name, arguments=preview, decision=decision, reasons=reasons)
         if not self.authorization and not self.policy.enforce:
@@ -692,6 +775,8 @@ class StdioGuard:
             "mcpshield.reasons": call["reasons"],
             "mcpshield.tool.capabilities": tool_caps,
         })
+        if self.governance:
+            span.attributes.update(self._governance_attrs())
         if self.capture_arguments:
             span.attributes["gen_ai.tool.call.arguments"] = call["arguments"]
         if call["traceparent"]:
@@ -727,7 +812,7 @@ class StdioGuard:
     def run(self) -> int:
         import os
 
-        env = dict(os.environ) if self.authorization is None else {}
+        env = dict(os.environ) if self.authorization is None and self.governance is None else {}
         if self.env:
             env.update(self.env)
         # The untrusted child must not receive the key used to authenticate its audit trail.

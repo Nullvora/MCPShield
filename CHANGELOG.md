@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — research branch only
+
+- Measure the predeclared data-domain decision matrix against observed local stdio resource effects, with matched positive controls, audit evidence and separate call round-trip distributions. Not part of the published rc7 release.
+
 ## 1.1.1rc7 — 2026-12-16 (experimental prerelease)
 
 - Add optional detached Ed25519 signatures over exact reviewed lock bytes. Signed proxy startup verifies the same parsed snapshot before launching the server.
