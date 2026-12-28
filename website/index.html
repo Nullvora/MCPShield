@@ -21,8 +21,8 @@
 
   <div class="launch-strip">
     <span class="pulse-dot" aria-hidden="true"></span>
-    <strong>MCPShield v1.1.1rc5 is available on PyPI.</strong>
-    <a href="https://github.com/Nullvora/MCPShield" target="_blank" rel="noreferrer">Get the public beta <span aria-hidden="true">→</span></a>
+    <strong>MCPShield v1.1.1rc7 is available on PyPI as an experimental preview.</strong>
+    <a href="https://github.com/Nullvora/MCPShield/blob/main/docs/AUTHORIZATION_CHALLENGE.md" target="_blank" rel="noreferrer">Run the independent RC7 challenge <span aria-hidden="true">→</span></a>
   </div>
 
   <header class="site-header" id="top">
@@ -84,7 +84,7 @@
             <div class="terminal-top">
               <div class="terminal-dots"><i></i><i></i><i></i></div>
               <span>Illustrative static findings</span>
-              <span class="terminal-badge">v1.1.1rc5</span>
+              <span class="terminal-badge">v1.1.1rc7</span>
             </div>
             <div class="terminal-body">
               <div class="terminal-line muted">$ mcpshield scan demo-mcp.json</div>
@@ -242,21 +242,22 @@
     <section class="section install-section" id="install">
       <div class="container install-grid">
         <div class="install-copy reveal">
-          <span class="kicker">Public source beta · v1.1.1rc5</span>
+          <span class="kicker">Public source beta · v1.1.1rc7</span>
           <h2>Run your first MCP security scan in minutes.</h2>
-          <p>Install the verified public beta from PyPI in a fresh virtual environment. Use the qualified package name <code>nullvora-mcpshield</code>; the bare PyPI name <code>mcpshield</code> is unrelated.</p>
+          <p>Install the published RC7 preview from PyPI in a fresh virtual environment. RC7 is experimental, not a production-stable release or an independently audited product. Use the qualified package name <code>nullvora-mcpshield</code>; the bare PyPI name <code>mcpshield</code> is unrelated.</p>
           <div class="callouts">
             <div><span>✓</span> Python 3.10+</div>
             <div><span>✓</span> No API key for static scans</div>
             <div><span>✓</span> Linux · macOS · Windows</div>
           </div>
-          <p><a href="https://github.com/Nullvora/MCPShield/blob/main/docs/FIRST_SCAN.md">Try the synthetic five-minute demo</a> · <a href="https://pypi.org/project/nullvora-mcpshield/1.1.1rc5/">View PyPI package</a></p>
+          <p><a href="https://github.com/Nullvora/MCPShield/blob/main/docs/FIRST_SCAN.md">Try the synthetic five-minute demo</a> · <a href="https://pypi.org/project/nullvora-mcpshield/1.1.1rc7/">View PyPI package</a></p>
+          <p><a href="https://github.com/Nullvora/MCPShield/blob/main/docs/AUTHORIZATION_CHALLENGE.md">Run the offline authorization challenge</a> or the <a href="https://github.com/Nullvora/MCPShield/blob/main/docs/DELEGATION_TESTER_HANDOFF.md">delegated authorization lab</a> with synthetic data.</p>
         </div>
         <div class="code-card reveal delay-1">
           <div class="code-head"><span>Quick start</span><button class="copy-btn" type="button" data-copy="#quickstart">Copy</button></div>
           <pre id="quickstart"><code>python -m venv .venv
 source .venv/bin/activate
-python -m pip install nullvora-mcpshield==1.1.1rc5
+python -m pip install nullvora-mcpshield==1.1.1rc7
 mcpshield --version
 mcpshield scan --auto</code></pre>
           <div class="code-foot">Windows PowerShell: <code>.venv\\Scripts\\Activate.ps1</code></div>
@@ -279,12 +280,12 @@ mcpshield scan --auto</code></pre>
         <div class="beta-panel reveal">
           <div>
             <span class="beta-badge">SOURCE BETA</span>
-            <h3>Run a scan. Help improve MCPShield.</h3>
-            <p>Try MCPShield on real MCP configurations. Report installation friction, false positives, false negatives, missing attack patterns and whether the findings changed how you trust or configure a server.</p>
+            <h3>Run an independent RC7 test. Help improve MCPShield.</h3>
+            <p>Try the offline synthetic <a href="https://github.com/Nullvora/MCPShield/blob/main/docs/AUTHORIZATION_CHALLENGE.md">authorization challenge</a> or <a href="https://github.com/Nullvora/MCPShield/blob/main/docs/DELEGATION_TESTER_HANDOFF.md">delegation lab</a>. No production systems, real credentials or customer data are required. Share a sanitized pass, mismatch or setup problem with the project. Independent reproduction is still outstanding; report possible vulnerabilities privately. For static scan feedback, use the <a href="https://github.com/Nullvora/MCPShield/issues/new?template=product_feedback.yml">first-scan feedback form</a>.</p>
           </div>
           <div class="beta-actions">
-            <a class="btn btn-primary" href="https://github.com/Nullvora/MCPShield/issues/new?template=product_feedback.yml" target="_blank" rel="noreferrer">Report your first scan</a>
-            <a class="btn btn-secondary" href="https://github.com/Nullvora/MCPShield/security" target="_blank" rel="noreferrer">Security reporting</a>
+            <a class="btn btn-primary" href="https://github.com/Nullvora/MCPShield/issues/new?template=rc7_reproduction.yml" target="_blank" rel="noreferrer">Report an RC7 test</a>
+            <a class="btn btn-secondary" href="https://github.com/Nullvora/MCPShield/security/advisories/new" target="_blank" rel="noreferrer">Private security reporting</a>
           </div>
         </div>
       </div>
@@ -300,7 +301,7 @@ mcpshield scan --auto</code></pre>
           <a class="doc-card reveal" href="https://github.com/Nullvora/MCPShield/blob/main/docs/RULES.md" target="_blank" rel="noreferrer"><span>01</span><h3>Rule catalogue</h3><p>Security checks, severity and framework mappings.</p><b>Open docs →</b></a>
           <a class="doc-card reveal delay-1" href="https://github.com/Nullvora/MCPShield/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noreferrer"><span>02</span><h3>Known limitations</h3><p>Boundaries, assumptions and operational caveats.</p><b>Open docs →</b></a>
           <a class="doc-card reveal delay-2" href="https://github.com/Nullvora/MCPShield/blob/main/docs/OBSERVABILITY.md" target="_blank" rel="noreferrer"><span>03</span><h3>Observability</h3><p>Agent tracing, OTLP and security events.</p><b>Open docs →</b></a>
-          <a class="doc-card reveal" href="https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc5" target="_blank" rel="noreferrer"><span>04</span><h3>Release notes</h3><p>Verified Python package and release artifacts.</p><b>Open docs →</b></a>
+          <a class="doc-card reveal" href="https://github.com/Nullvora/MCPShield/releases/tag/v1.1.1rc7" target="_blank" rel="noreferrer"><span>04</span><h3>Release notes</h3><p>Verified Python package and release artifacts.</p><b>Open docs →</b></a>
         </div>
       </div>
     </section>
@@ -328,7 +329,7 @@ mcpshield scan --auto</code></pre>
     </div>
     <div class="container footer-bottom">
       <span>© 2026 Nullvora. MCPShield is licensed under Apache-2.0.</span>
-      <span>Source beta · v1.1.1rc5</span>
+      <span>Source beta · v1.1.1rc7</span>
     </div>
   </footer>
 
